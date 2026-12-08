@@ -1,0 +1,164 @@
+# Integração Painel ↔ Site SETEBAN-GO (Pré-inscrições)
+
+O site do SETEBAN-GO (`cbn-go/site-seteban-go`) e o painel administrativo da CBN-GO (`cbn-go/portal-cbngo-admin`) compartilham o **mesmo banco MySQL**, seguindo o mesmo princípio arquitetural da [integração com o portal público](integracao-portal-publico.md):
+
+- **O painel é o único dono do schema.** Apenas `portal-cbngo-admin` executa migrations (`php artisan migrate`). O site nunca cria nem altera tabelas.
+- **O site do SETEBAN-GO só grava pré-inscrições.** Ele se conecta com um usuário MySQL dedicado (`seteban_site`) cuja única permissão é `INSERT` na tabela `seteban_inscricoes` — sem `SELECT`, `UPDATE`, `DELETE` nem acesso a qualquer outra tabela do banco compartilhado.
+- **A secretaria consulta pelo painel.** Na v1 do módulo, o model `App\Models\SetebanInscricao` é somente leitura no painel.
+- **Falha de banco no site não pode perder a inscrição.** O registro no banco complementa o envio de e-mail e o encaminhamento para o WhatsApp (conforme [cbn-go/site-seteban-go#31](https://github.com/cbn-go/site-seteban-go/issues/31)).
+
+---
+
+## Contrato da tabela `seteban_inscricoes`
+
+Migration dona do schema: `database/migrations/2026_12_08_150000_create_seteban_inscricoes_table.php`.
+
+Os campos espelham exatamente a saída validada de `site-seteban-go/src/Forms/EnrollmentValidator.php`:
+
+| Coluna | Tipo MySQL | Nulo | Padrão | Índice | Observação |
+| --- | --- | :---: | --- | :---: | --- |
+| `id` | `BIGINT UNSIGNED AUTO_INCREMENT` | Não | — | PK | Identificador da pré-inscrição |
+| `nome` | `VARCHAR(150)` | Não | — | — | Nome completo do candidato (3–120 chars no site) |
+| `email` | `VARCHAR(190)` | Não | — | — | E-mail validado do candidato |
+| `whatsapp` | `VARCHAR(20)` | Não | — | — | Número formatado, ex.: `(62) 98163-1570` |
+| `whatsapp_digits` | `VARCHAR(15)` | Não | — | `INDEX` | Somente dígitos (10 ou 11 dígitos sem DDI `55`), usado na busca com/sem máscara |
+| `cidade_uf` | `VARCHAR(120)` | Sim | `NULL` | — | Ex.: `Goiânia/GO` |
+| `igreja` | `VARCHAR(150)` | Sim | `NULL` | — | Igreja onde o candidato congrega |
+| `pastor` | `VARCHAR(150)` | Sim | `NULL` | — | Opcional; gravar `NULL` quando vazio |
+| `curso` | `VARCHAR(80)` | Não | — | — | Slug do curso (atualmente `bacharel-livre-em-teologia`) |
+| `modalidade` | `VARCHAR(30)` | Sim | `NULL` | — | `Presencial` ou `Semipresencial` |
+| `unidade` | `VARCHAR(30)` | Não | — | `INDEX` | Slug da unidade: `sede`, `renovo`, `filadelfia`, `anapolis`, `rio-verde` |
+| `observacoes` | `TEXT` | Sim | `NULL` | — | Texto puro (até 1000 chars); gravar `NULL` quando vazio. Nunca renderizar como HTML no painel |
+| `lgpd_consentimento_em` | `DATETIME` | Não | — | — | Data e hora (UTC/servidor) do aceite LGPD no formulário |
+| `origem` | `VARCHAR(40)` | Não | `'site-seteban'` | — | Identificador do canal de origem |
+| `created_at` | `DATETIME` | Não | `CURRENT_TIMESTAMP` | `INDEX` | Data/hora de gravação da pré-inscrição (tabela sem `updated_at`) |
+
+### Slugs de referência
+
+- **Cursos:** `bacharel-livre-em-teologia`
+- **Modalidades:** `Presencial`, `Semipresencial`
+- **Unidades:** `sede`, `renovo`, `filadelfia`, `anapolis`, `rio-verde`
+
+### Exemplo de `INSERT` via PDO (`site-seteban-go#31`)
+
+O usuário `seteban_site` **não** possui permissão de `SELECT`, portanto o repositório do site deve executar apenas `INSERT` com prepared statements (sem depender de queries de verificação posterior):
+
+```sql
+INSERT INTO seteban_inscricoes (
+    nome,
+    email,
+    whatsapp,
+    whatsapp_digits,
+    cidade_uf,
+    igreja,
+    pastor,
+    curso,
+    modalidade,
+    unidade,
+    observacoes,
+    lgpd_consentimento_em,
+    origem
+) VALUES (
+    :nome,
+    :email,
+    :whatsapp,
+    :whatsapp_digits,
+    :cidade_uf,
+    :igreja,
+    :pastor,
+    :curso,
+    :modalidade,
+    :unidade,
+    :observacoes,
+    :lgpd_consentimento_em,
+    :origem
+);
+```
+
+- `created_at` é preenchido automaticamente pelo MySQL (`DEFAULT CURRENT_TIMESTAMP`) caso omitido, ou pode ser enviado explicitamente no formato `Y-m-d H:i:s`.
+- Campos opcionais vazios (`pastor`, `observacoes`, etc.) devem ser enviados como `null` no binding PDO.
+
+---
+
+## Usuário MySQL `seteban_site` (somente `INSERT`)
+
+### Princípio de segurança
+
+Um comprometimento eventual do site público **não** pode permitir a leitura (`SELECT`), alteração (`UPDATE`) ou remoção (`DELETE`) de dados pessoais (LGPD) dos candidatos, tampouco qualquer acesso às demais tabelas do banco compartilhado (`users`, `ministers`, `juban_reports`, etc.).
+
+### 1. Ambiente de Staging / Local / MySQL gerenciado
+
+SQL canônico (substituindo `<DB_DATABASE>`, `<HOST>` e `<SENHA_FORTE>`):
+
+```sql
+CREATE USER IF NOT EXISTS 'seteban_site'@'localhost' IDENTIFIED BY '<SENHA_FORTE>';
+ALTER USER 'seteban_site'@'localhost' IDENTIFIED BY '<SENHA_FORTE>';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'seteban_site'@'localhost';
+GRANT INSERT ON `<DB_DATABASE>`.`seteban_inscricoes` TO 'seteban_site'@'localhost';
+FLUSH PRIVILEGES;
+SHOW GRANTS FOR 'seteban_site'@'localhost';
+```
+
+> Em ambientes Docker ou com banco em host separado (ex.: TCP `127.0.0.1` ou rede privada), ajuste o host do `GRANT` (`'%'` ou IP específico do servidor web).
+
+Também está disponível o script idempotente [`scripts/provision-seteban-site-user.sh`](../scripts/provision-seteban-site-user.sh), que lê as credenciais administrativas do `.env` sem expor senhas na linha de comando e suporta verificação automática (`--verify`):
+
+```bash
+SETEBAN_DB_PASSWORD='SENHA_FORTE_GERADA' \
+SETEBAN_DB_USER='seteban_site' \
+SETEBAN_DB_HOST='localhost' \
+bash scripts/provision-seteban-site-user.sh --verify
+```
+
+### 2. Ambiente de Produção (Hostinger)
+
+Na conta compartilhada da Hostinger (veja [deploy-producao.md](deploy-producao.md)):
+
+- **Banco compartilhado:** `u579305537_cbngo` (`host = localhost`)
+- **Prefixo obrigatório de usuário no hPanel:** `u579305537_` (ex.: `u579305537_seteban_site`)
+
+Passos operacionais na Hostinger:
+
+1. Garanta que a migration já rodou em produção (`php artisan migrate --force` via pipeline de deploy) e que a tabela `seteban_inscricoes` existe em `u579305537_cbngo`.
+2. Crie o usuário MySQL `u579305537_seteban_site` no hPanel (Bancos de Dados → Gerenciamento) com uma senha forte gerada exclusivamente para este fim e associe-o ao banco `u579305537_cbngo`.
+3. Restrinja os privilégios para **apenas `INSERT`**:
+   - **Preferencial (nível de tabela via SQL, quando permitido pelo provedor):**
+     ```sql
+     REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'u579305537_seteban_site'@'localhost';
+     GRANT INSERT ON `u579305537_cbngo`.`seteban_inscricoes` TO 'u579305537_seteban_site'@'localhost';
+     FLUSH PRIVILEGES;
+     ```
+   - **Caso o hPanel não permita `GRANT` em nível de tabela via CLI:** no editor de permissões do hPanel, desmarque todas as permissões exceto **`INSERT`** (nunca conceda `SELECT`, `UPDATE`, `DELETE`, `DROP`, `ALTER` ou `CREATE`).
+4. Configure o `.env` do site do SETEBAN-GO (nunca versionado):
+   ```env
+   ENROLLMENT_STORE_ENABLED=true
+   DB_HOST=localhost
+   DB_PORT=3306
+   DB_DATABASE=u579305537_cbngo
+   DB_USERNAME=u579305537_seteban_site
+   DB_PASSWORD=<SENHA_FORTE>
+   ```
+5. Valide manualmente as permissões conectando com o usuário do site antes de habilitar `ENROLLMENT_STORE_ENABLED=true`:
+   ```bash
+   # Deve mostrar apenas GRANT INSERT
+   mysql -u u579305537_seteban_site -p -e "SHOW GRANTS FOR CURRENT_USER();"
+
+   # Deve falhar com ERROR 1142 (42000): SELECT command denied
+   mysql -u u579305537_seteban_site -p u579305537_cbngo -e "SELECT id FROM seteban_inscricoes LIMIT 1;"
+
+   # Deve falhar com ERROR 1142 (42000): UPDATE command denied
+   mysql -u u579305537_seteban_site -p u579305537_cbngo -e "UPDATE seteban_inscricoes SET nome = 'x' WHERE id = 1;"
+
+   # Deve falhar com ERROR 1142 (42000): DELETE command denied
+   mysql -u u579305537_seteban_site -p u579305537_cbngo -e "DELETE FROM seteban_inscricoes WHERE id = 1;"
+   ```
+
+---
+
+## Verificação automatizada (CI)
+
+O teste [`tests/Feature/Database/SetebanSiteMysqlPrivilegesTest.php`](../tests/Feature/Database/SetebanSiteMysqlPrivilegesTest.php) é executado automaticamente contra MySQL 8.0 no job `tests-mysql` do GitHub Actions e valida:
+
+1. Provisionamento do usuário `seteban_site` com `GRANT INSERT ON <db>.seteban_inscricoes`.
+2. Conexão PDO independente executando `INSERT` com prepared statement (deve persistir a linha).
+3. Bloqueio explícito (MySQL error `1142`) para `SELECT`, `UPDATE` e `DELETE` em `seteban_inscricoes`, além de `SELECT` em `users`.
