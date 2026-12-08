@@ -39,6 +39,15 @@ class SocialProjectResource extends Resource
         return Filament::getCurrentPanel()?->getId() === 'ormiban' ? null : 'Portal';
     }
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        if (Filament::getCurrentPanel()?->getId() === 'admin') {
+            return auth()->user()?->hasAdminPanelAccess() ?? false;
+        }
+
+        return parent::shouldRegisterNavigation();
+    }
+
     protected static ?string $navigationLabel = 'Projetos Sociais';
 
     protected static ?string $modelLabel = 'Projeto Social';

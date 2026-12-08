@@ -11,7 +11,11 @@ use App\Filament\Strategy\Widgets\AgeGroupChartWidget;
 use App\Filament\Strategy\Widgets\MunicipalityMapWidget;
 use App\Filament\Strategy\Widgets\StrategyKpisWidget;
 use App\Http\Controllers\Strategy\MunicipalityMapGeoJsonController;
+use App\Http\Middleware\EnsureAdminPanelModuleAccess;
+use App\Models\User;
 use App\Providers\Filament\Concerns\ConfiguresCbngoTheme;
+use Filament\Http\Middleware\Authenticate;
+use Filament\Navigation\MenuItem;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\View\PanelsRenderHook;
@@ -74,6 +78,22 @@ class AdminPanelProvider extends PanelProvider
                     ->name('strategy.map-geojson');
             });
 
-        return $this->applyCbngoConfiguration($panel);
+        return $this->applyCbngoConfiguration($panel)
+            ->userMenuItems([
+                'ormiban' => MenuItem::make()
+                    ->label('Painel Ormiban')
+                    ->url('/ormiban')
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->visible(function (): bool {
+                        /** @var User|null $user */
+                        $user = auth()->user();
+
+                        return $user !== null && $user->is_active && $user->role->isMinister();
+                    }),
+            ])
+            ->authMiddleware([
+                Authenticate::class,
+                EnsureAdminPanelModuleAccess::class,
+            ]);
     }
 }

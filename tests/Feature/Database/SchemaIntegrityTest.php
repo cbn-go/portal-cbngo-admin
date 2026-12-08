@@ -73,6 +73,7 @@ class SchemaIntegrityTest extends TestCase
             'email_verified_at',
             'password',
             'role',
+            'can_access_seteban_inscricoes',
             'church_id',
             'is_active',
             'remember_token',

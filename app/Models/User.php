@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $email_verified_at
  * @property string|null $password
  * @property UserRole $role
+ * @property bool $can_access_seteban_inscricoes
  * @property int|null $church_id
  * @property bool $is_active
  * @property bool $must_set_password
@@ -48,6 +49,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
         'cpf',
         'password',
         'role',
+        'can_access_seteban_inscricoes',
         'church_id',
         'is_active',
         'must_set_password',
@@ -74,6 +76,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
+            'can_access_seteban_inscricoes' => 'boolean',
             'church_id' => 'integer',
             'is_active' => 'boolean',
             'must_set_password' => 'boolean',
@@ -185,6 +188,12 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
         return $this->is_active && $this->role->hasAdminPanelAccess();
     }
 
+    public function canViewSetebanInscricoes(): bool
+    {
+        return $this->is_active
+            && ($this->role->canViewSetebanInscricoes() || (bool) $this->can_access_seteban_inscricoes);
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
         if (! $this->is_active) {
@@ -192,7 +201,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
         }
 
         return match ($panel->getId()) {
-            'admin' => $this->hasAdminPanelAccess() || $this->role->isSetebanSecretary(),
+            'admin' => $this->hasAdminPanelAccess() || $this->canViewSetebanInscricoes(),
             'portal' => $this->role->hasPortalPanelAccess(),
             'ormiban' => $this->role->hasOrmibanPanelAccess(),
             'juban' => $this->role->hasJubanPanelAccess(),

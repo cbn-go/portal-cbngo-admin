@@ -34,6 +34,11 @@ class ChurchResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
+    public static function shouldRegisterNavigation(): bool
+    {
+        return auth()->user()?->hasAdminPanelAccess() ?? false;
+    }
+
     public static function getGloballySearchableAttributes(): array
     {
         return ['name', 'city', 'pastor_name'];

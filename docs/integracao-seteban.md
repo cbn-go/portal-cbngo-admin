@@ -170,12 +170,15 @@ O teste [`tests/Feature/Database/SetebanSiteMysqlPrivilegesTest.php`](../tests/F
 As pré-inscrições contêm dados pessoais de candidatos (nome, e-mail, WhatsApp, cidade/UF, igreja e pastor), coletados sob consentimento explícito (`lgpd_consentimento_em`) exclusivamente para atendimento e processo de matrícula no SETEBAN-GO.
 
 ### Controle de acesso (RBAC)
-- **Permissão:** `seteban_inscricoes.view` (registrada em `AppServiceProvider` e aplicada pela `SetebanInscricaoPolicy`).
-- **Perfis autorizados:** apenas **`Secretaria SETEBAN`** (`UserRole::SETEBAN_SECRETARY`, slug `seteban_secretary`) e **`Super Administrador`** (`UserRole::SUPER_ADMIN`), desde que ativos (`is_active = true`).
-- **Isolamento do perfil `Secretaria SETEBAN`:** acessa exclusivamente o módulo `/admin/seteban/inscricoes` (listagem e ficha); visitas a `/admin` redirecionam diretamente para o módulo, e todas as demais rotas do painel da CBN-GO retornam `403`.
-- **Demais perfis da CBN-GO:** não veem o módulo e recebem `403` em qualquer tentativa de acesso direto à lista ou à ficha.
+- **Permissão:** `seteban_inscricoes.view` (registrada em `AppServiceProvider` e aplicada pela `SetebanInscricaoPolicy` via `User::canViewSetebanInscricoes()`).
+- **Quem pode acessar:**
+  - **`Super Administrador`** (`UserRole::SUPER_ADMIN`), ativo;
+  - **`Secretaria SETEBAN`** (`UserRole::SETEBAN_SECRETARY`, slug `seteban_secretary`), ativo — conta dedicada e isolada exclusivamente ao módulo `/admin/seteban/inscricoes`;
+  - **Qualquer usuário ativo com a capacidade adicional `users.can_access_seteban_inscricoes = true`** (ex.: **Ministro Ormiban** que também atua na direção/secretaria do SETEBAN-GO, mantendo `users.role = minister`, acesso completo ao `/ormiban` e login por CPF).
+- **Isolamento no `/admin`:** usuários sem `hasAdminPanelAccess()` (tanto `Secretaria SETEBAN` pura quanto `Ministro` + `can_access_seteban_inscricoes`) são protegidos pelo middleware `EnsureAdminPanelModuleAccess`, podendo acessar apenas `/admin/seteban/inscricoes*`; visitas a `/admin` redirecionam para o módulo e todas as demais rotas do `/admin` (inclusive igrejas, projetos sociais e estratégia) retornam `403`.
+- **Demais perfis da CBN-GO (sem a capacidade):** não veem o módulo e recebem `403` em qualquer tentativa de acesso direto à lista ou à ficha.
 - **Somente leitura na v1:** `SetebanInscricaoPolicy` nega `create`, `update`, `delete` e `deleteAny` para todos os perfis.
-- **Atribuição de perfil:** apenas `Super Administrador` pode atribuir o perfil `Secretaria SETEBAN` em `/admin/users`.
+- **Atribuição:** apenas `Super Administrador` pode atribuir o perfil `Secretaria SETEBAN` ou marcar/desmarcar a capacidade `Acesso às Inscrições SETEBAN` em `/admin/users` (`UserPolicy::manageSetebanAccess`).
 
 ### Auditoria de acesso às fichas
 - Toda abertura autorizada de uma ficha (`ViewSetebanInscricao::mount`) grava um registro imutável em `seteban_inscricao_access_logs` (`inscricao_id`, `user_id`, `ip`, `user_agent` e `accessed_at`).

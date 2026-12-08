@@ -108,4 +108,19 @@ class UserPolicyTest extends TestCase
         $this->assertTrue($this->policy->assignRole($editor, UserRole::AUTHOR));
         $this->assertTrue($this->policy->assignRole($editor, UserRole::CHURCH_REPRESENTATIVE));
     }
+
+    public function test_only_super_admin_can_manage_seteban_access(): void
+    {
+        $superAdmin = $this->makeUser(UserRole::SUPER_ADMIN, true, 1);
+        $inactiveSuperAdmin = $this->makeUser(UserRole::SUPER_ADMIN, false, 2);
+        $editor = $this->makeUser(UserRole::CONVENTION_EDITOR, true, 3);
+        $minister = $this->makeUser(UserRole::MINISTER, true, 4);
+        $secretary = $this->makeUser(UserRole::SETEBAN_SECRETARY, true, 5);
+
+        $this->assertTrue($this->policy->manageSetebanAccess($superAdmin));
+        $this->assertFalse($this->policy->manageSetebanAccess($inactiveSuperAdmin));
+        $this->assertFalse($this->policy->manageSetebanAccess($editor));
+        $this->assertFalse($this->policy->manageSetebanAccess($minister));
+        $this->assertFalse($this->policy->manageSetebanAccess($secretary));
+    }
 }

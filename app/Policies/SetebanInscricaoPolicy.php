@@ -22,12 +22,12 @@ class SetebanInscricaoPolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->role->canViewSetebanInscricoes();
+        return $user->canViewSetebanInscricoes();
     }
 
     public function view(User $user, SetebanInscricao $inscricao): bool
     {
-        return $user->role->canViewSetebanInscricoes();
+        return $user->canViewSetebanInscricoes();
     }
 
     public function create(User $user): bool

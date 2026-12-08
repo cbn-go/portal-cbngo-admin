@@ -9,6 +9,7 @@ use App\Filament\Strategy\Widgets\AgeGroupChartWidget;
 use App\Filament\Strategy\Widgets\MunicipalityMapWidget;
 use App\Filament\Strategy\Widgets\StrategyKpisWidget;
 use App\Services\Strategy\ChurchCoverageService;
+use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
 
@@ -38,7 +39,15 @@ class GoiasOverview extends Page
     {
         $user = auth()->user();
 
-        return $user !== null && $user->is_active && $user->role->canAccessStrategy();
+        if ($user === null || ! $user->is_active) {
+            return false;
+        }
+
+        if (Filament::getCurrentPanel()?->getId() === 'admin' && ! $user->hasAdminPanelAccess()) {
+            return false;
+        }
+
+        return $user->role->canAccessStrategy();
     }
 
     public function getSubheading(): string

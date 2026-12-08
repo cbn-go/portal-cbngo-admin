@@ -9,6 +9,7 @@ use App\Enums\StrategyIndicator;
 use App\Filament\Resources\MunicipalityResource\Pages;
 use App\Models\Municipality;
 use App\Services\Strategy\ChurchCoverageService;
+use Filament\Facades\Filament;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -38,6 +39,15 @@ class MunicipalityResource extends Resource
     protected static ?int $navigationSort = 2;
 
     protected static ?string $recordTitleAttribute = 'name';
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        if (Filament::getCurrentPanel()?->getId() === 'admin') {
+            return auth()->user()?->hasAdminPanelAccess() ?? false;
+        }
+
+        return parent::shouldRegisterNavigation();
+    }
 
     /**
      * Indicadores lidos direto do banco como colunas da listagem.
