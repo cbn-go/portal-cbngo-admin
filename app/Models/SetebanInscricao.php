@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\SetebanInscricaoFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -66,5 +67,57 @@ class SetebanInscricao extends Model
             'lgpd_consentimento_em' => 'datetime',
             'created_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function unidadeOptions(): array
+    {
+        /** @var array<string, string> $unidades */
+        $unidades = config('seteban.unidades', []);
+
+        return $unidades;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function cursoOptions(): array
+    {
+        /** @var array<string, string> $cursos */
+        $cursos = config('seteban.cursos', []);
+
+        return $cursos;
+    }
+
+    public static function unidadeLabel(string $slug): string
+    {
+        return self::unidadeOptions()[$slug] ?? $slug;
+    }
+
+    public static function cursoLabel(string $slug): string
+    {
+        return self::cursoOptions()[$slug] ?? $slug;
+    }
+
+    public static function normalizeWhatsappSearchDigits(string $search): string
+    {
+        $digits = preg_replace('/\D+/', '', $search) ?? '';
+
+        if ((strlen($digits) === 12 || strlen($digits) === 13) && str_starts_with($digits, '55')) {
+            $digits = substr($digits, 2);
+        }
+
+        return $digits;
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeUltimosDias(Builder $query, int $dias = 7): Builder
+    {
+        return $query->where('seteban_inscricoes.created_at', '>=', now()->subDays($dias));
     }
 }

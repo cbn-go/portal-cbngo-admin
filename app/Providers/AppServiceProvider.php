@@ -14,6 +14,7 @@ use App\Models\Minister;
 use App\Models\Municipality;
 use App\Models\News;
 use App\Models\Notice;
+use App\Models\SetebanInscricao;
 use App\Models\SocialProject;
 use App\Models\User;
 use App\Policies\ArticlePolicy;
@@ -28,6 +29,7 @@ use App\Policies\MinisterPolicy;
 use App\Policies\MunicipalityPolicy;
 use App\Policies\NewsPolicy;
 use App\Policies\NoticePolicy;
+use App\Policies\SetebanInscricaoPolicy;
 use App\Policies\SocialProjectPolicy;
 use App\Policies\UserPolicy;
 use App\Services\Ormiban\MinisterDemographics;
@@ -74,6 +76,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Municipality::class, MunicipalityPolicy::class);
         Gate::policy(News::class, NewsPolicy::class);
         Gate::policy(Notice::class, NoticePolicy::class);
+        Gate::policy(SetebanInscricao::class, SetebanInscricaoPolicy::class);
         Gate::policy(SocialProject::class, SocialProjectPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
 

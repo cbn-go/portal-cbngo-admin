@@ -36,6 +36,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->navigationGroups([
                 'Secretaria',
+                'SETEBAN-GO',
                 'Estratégia',
                 'Portal',
                 'Sistema',
