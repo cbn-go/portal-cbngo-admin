@@ -1,0 +1,90 @@
+<?php
+
+namespace Tests\Unit\Policies;
+
+use App\Enums\UserRole;
+use App\Models\SetebanInscricao;
+use App\Models\User;
+use App\Policies\SetebanInscricaoPolicy;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class SetebanInscricaoPolicyTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private SetebanInscricaoPolicy $policy;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->policy = new SetebanInscricaoPolicy;
+    }
+
+    public function test_super_admin_can_only_view_and_never_write(): void
+    {
+        $admin = User::factory()->create([
+            'role' => UserRole::SUPER_ADMIN,
+            'is_active' => true,
+        ]);
+        $inscricao = SetebanInscricao::factory()->create();
+
+        $this->assertTrue($admin->can('viewAny', SetebanInscricao::class));
+        $this->assertTrue($admin->can('view', $inscricao));
+
+        $this->assertFalse($admin->can('create', SetebanInscricao::class));
+        $this->assertFalse($admin->can('update', $inscricao));
+        $this->assertFalse($admin->can('delete', $inscricao));
+        $this->assertFalse($admin->can('deleteAny', SetebanInscricao::class));
+
+        $this->assertFalse($this->policy->create($admin));
+        $this->assertFalse($this->policy->update($admin, $inscricao));
+        $this->assertFalse($this->policy->delete($admin, $inscricao));
+        $this->assertFalse($this->policy->deleteAny($admin));
+    }
+
+    public function test_other_roles_are_denied_all_actions(): void
+    {
+        $inscricao = SetebanInscricao::factory()->create();
+
+        $deniedRoles = [
+            UserRole::CONVENTION_EDITOR,
+            UserRole::AUTHOR,
+            UserRole::CHURCH_REPRESENTATIVE,
+            UserRole::MINISTER,
+            UserRole::JUBAN_TREASURER,
+            UserRole::JUBAN_PRESIDENT,
+            UserRole::FISCAL_COUNCIL,
+        ];
+
+        foreach ($deniedRoles as $role) {
+            $user = User::factory()->create([
+                'role' => $role,
+                'is_active' => true,
+            ]);
+
+            $this->assertFalse($user->can('viewAny', SetebanInscricao::class), "Role {$role->value} não deveria ver listagem.");
+            $this->assertFalse($user->can('view', $inscricao), "Role {$role->value} não deveria ver ficha.");
+            $this->assertFalse($user->can('create', SetebanInscricao::class));
+            $this->assertFalse($user->can('update', $inscricao));
+            $this->assertFalse($user->can('delete', $inscricao));
+            $this->assertFalse($user->can('deleteAny', SetebanInscricao::class));
+        }
+    }
+
+    public function test_inactive_super_admin_is_denied_via_before_hook(): void
+    {
+        $inactiveAdmin = User::factory()->create([
+            'role' => UserRole::SUPER_ADMIN,
+            'is_active' => false,
+        ]);
+        $inscricao = SetebanInscricao::factory()->create();
+
+        $this->assertFalse($inactiveAdmin->can('viewAny', SetebanInscricao::class));
+        $this->assertFalse($inactiveAdmin->can('view', $inscricao));
+        $this->assertFalse($inactiveAdmin->can('create', SetebanInscricao::class));
+        $this->assertFalse($inactiveAdmin->can('update', $inscricao));
+        $this->assertFalse($inactiveAdmin->can('delete', $inscricao));
+    }
+}

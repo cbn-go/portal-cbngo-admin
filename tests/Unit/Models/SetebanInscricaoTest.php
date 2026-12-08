@@ -55,4 +55,37 @@ class SetebanInscricaoTest extends TestCase
         $this->assertNull($inscricao->modalidade);
         $this->assertNull($inscricao->observacoes);
     }
+
+    public function test_config_maps_and_label_helpers_with_fallback(): void
+    {
+        $unidades = SetebanInscricao::unidadeOptions();
+        $cursos = SetebanInscricao::cursoOptions();
+
+        $this->assertSame([
+            'sede' => 'Sede — Goiânia',
+            'renovo' => 'Extensão Renovo — Goiânia',
+            'filadelfia' => 'Extensão Filadélfia — Goiânia',
+            'anapolis' => 'Extensão Anápolis',
+            'rio-verde' => 'Extensão Rio Verde',
+        ], $unidades);
+
+        $this->assertSame([
+            'bacharel-livre-em-teologia' => 'Bacharel Livre em Teologia',
+        ], $cursos);
+
+        $this->assertSame('Sede — Goiânia', SetebanInscricao::unidadeLabel('sede'));
+        $this->assertSame('nova-extensao', SetebanInscricao::unidadeLabel('nova-extensao'));
+        $this->assertSame('Bacharel Livre em Teologia', SetebanInscricao::cursoLabel('bacharel-livre-em-teologia'));
+        $this->assertSame('outro-curso', SetebanInscricao::cursoLabel('outro-curso'));
+    }
+
+    public function test_normalize_whatsapp_search_digits_handles_masks_ddi_and_non_digits(): void
+    {
+        $this->assertSame('62981631570', SetebanInscricao::normalizeWhatsappSearchDigits('(62) 98163-1570'));
+        $this->assertSame('62981631570', SetebanInscricao::normalizeWhatsappSearchDigits('+55 (62) 98163-1570'));
+        $this->assertSame('62981631570', SetebanInscricao::normalizeWhatsappSearchDigits('5562981631570'));
+        $this->assertSame('62981631570', SetebanInscricao::normalizeWhatsappSearchDigits('62981631570'));
+        $this->assertSame('981631570', SetebanInscricao::normalizeWhatsappSearchDigits('98163-1570'));
+        $this->assertSame('', SetebanInscricao::normalizeWhatsappSearchDigits('Maria Clara'));
+    }
 }
