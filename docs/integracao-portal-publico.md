@@ -10,6 +10,8 @@ O painel administrativo (`cbn-go/portal-cbngo-admin`) e o portal público (`cbn-
   GRANT SELECT ON cbngo.* TO 'cbngo_site'@'%';
   ```
 
+- **Site do SETEBAN-GO (pré-inscrições):** também utiliza o banco compartilhado, porém com usuário dedicado somente `INSERT` em `seteban_inscricoes`. Veja o contrato e o provisionamento em [docs/integracao-seteban.md](integracao-seteban.md).
+
 - **Arquivos** (`featured_image`, `gallery`, `cover_image`, `avatar`, `logo`, `board_members.photo`, `documents.file`) são caminhos relativos no disco de mídia compartilhado (`media`), por exemplo `news/featured/abc.jpg`. O portal monta a URL final como `MEDIA_URL/{caminho}`, com `MEDIA_URL=https://media.cbngo.org.br` em produção. Veja [Mídia compartilhada](#mídia-compartilhada).
 - **Conteúdo** (`content`) é HTML gerado pelo RichEditor. Em `articles` e `news` o HTML é sanitizado pelo painel ao salvar (`HtmlSanitizerService`). Em `notices` ele **não** é sanitizado no servidor, então o portal deve tratá-lo como HTML não confiável.
 
