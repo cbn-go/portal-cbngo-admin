@@ -6,6 +6,7 @@ use App\Enums\StrategyIndicator;
 use App\Filament\Concerns\HasStrategySourceFooter;
 use App\Services\Strategy\MunicipalityMap;
 use App\Services\Strategy\StateIndicatorService;
+use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Illuminate\Support\Carbon;
 
@@ -48,7 +49,15 @@ class Methodology extends Page
     {
         $user = auth()->user();
 
-        return $user !== null && $user->is_active && $user->role->canAccessStrategy();
+        if ($user === null || ! $user->is_active) {
+            return false;
+        }
+
+        if (Filament::getCurrentPanel()?->getId() === 'admin' && ! $user->hasAdminPanelAccess()) {
+            return false;
+        }
+
+        return $user->role->canAccessStrategy();
     }
 
     public function getSubheading(): string

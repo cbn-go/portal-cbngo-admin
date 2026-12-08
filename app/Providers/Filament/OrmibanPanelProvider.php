@@ -17,9 +17,11 @@ use App\Filament\Strategy\Widgets\MunicipalityMapWidget;
 use App\Filament\Strategy\Widgets\StrategyKpisWidget;
 use App\Http\Controllers\Strategy\MunicipalityMapGeoJsonController;
 use App\Http\Middleware\EnsurePasswordIsSet;
+use App\Models\User;
 use App\Providers\Filament\Concerns\ConfiguresCbngoTheme;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Navigation\MenuItem;
+use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Illuminate\Support\Facades\Route;
@@ -55,6 +57,18 @@ class OrmibanPanelProvider extends PanelProvider
             ])
             ->navigationGroups([
                 'Estratégia',
+            ])
+            ->navigationItems([
+                NavigationItem::make('Inscrições SETEBAN')
+                    ->url('/admin/seteban/inscricoes')
+                    ->icon('heroicon-o-academic-cap')
+                    ->sort(99)
+                    ->visible(function (): bool {
+                        /** @var User|null $user */
+                        $user = auth()->user();
+
+                        return $user !== null && $user->canViewSetebanInscricoes() && $user->role->isMinister();
+                    }),
             ])
             // @phpstan-ignore argument.type
             ->livewireComponents([

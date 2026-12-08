@@ -35,12 +35,14 @@ class Dashboard extends BaseDashboard
 
     public static function shouldRegisterNavigation(): bool
     {
-        return ! (auth()->user()?->role->isSetebanSecretary() ?? false);
+        return auth()->user()?->hasAdminPanelAccess() ?? false;
     }
 
     public function mount(): void
     {
-        if (auth()->user()?->role->isSetebanSecretary() ?? false) {
+        $user = auth()->user();
+
+        if ($user !== null && ! $user->hasAdminPanelAccess() && $user->canViewSetebanInscricoes()) {
             $this->redirect(SetebanInscricaoResource::getUrl('index', panel: 'admin'));
         }
     }

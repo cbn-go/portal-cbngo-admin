@@ -128,6 +128,23 @@ class UserResource extends Resource
                             ->default(true)
                             ->disabled(fn (?User $record): bool => $record !== null && $record->id === auth()->id())
                             ->helperText('Usuários inativos não conseguem autenticar nem acessar painéis.'),
+
+                        Forms\Components\Toggle::make('can_access_seteban_inscricoes')
+                            ->label('Acesso às Inscrições SETEBAN')
+                            ->default(false)
+                            ->visible(function (): bool {
+                                /** @var User|null $currentUser */
+                                $currentUser = auth()->user();
+
+                                return $currentUser !== null && app(UserPolicy::class)->manageSetebanAccess($currentUser);
+                            })
+                            ->dehydrated(function (): bool {
+                                /** @var User|null $currentUser */
+                                $currentUser = auth()->user();
+
+                                return $currentUser !== null && app(UserPolicy::class)->manageSetebanAccess($currentUser);
+                            })
+                            ->helperText('Libera consulta somente leitura em /admin/seteban/inscricoes sem alterar o perfil principal (ex.: Ministro Ormiban).'),
                     ])
                     ->columns(2),
             ]);
@@ -162,6 +179,12 @@ class UserResource extends Resource
                     ->label('Ativo')
                     ->boolean()
                     ->sortable(),
+
+                Tables\Columns\IconColumn::make('can_access_seteban_inscricoes')
+                    ->label('SETEBAN')
+                    ->boolean()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Criado em')

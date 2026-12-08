@@ -4,6 +4,7 @@ namespace App\Filament\Resources\UserResource\Pages;
 
 use App\Filament\Resources\UserResource;
 use App\Models\User;
+use App\Policies\UserPolicy;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
 
@@ -35,6 +36,12 @@ class EditUser extends EditRecord
 
         if ($record->id === auth()->id()) {
             $data['is_active'] = true;
+        }
+
+        /** @var User|null $actor */
+        $actor = auth()->user();
+        if ($actor === null || ! app(UserPolicy::class)->manageSetebanAccess($actor)) {
+            unset($data['can_access_seteban_inscricoes']);
         }
 
         return $data;

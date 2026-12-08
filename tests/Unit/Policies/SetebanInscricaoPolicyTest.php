@@ -63,6 +63,45 @@ class SetebanInscricaoPolicyTest extends TestCase
         $this->assertFalse($secretary->can('deleteAny', SetebanInscricao::class));
     }
 
+    public function test_minister_with_seteban_access_can_view_and_never_write(): void
+    {
+        $inscricao = SetebanInscricao::factory()->create();
+
+        $ministerWithSeteban = User::factory()->create([
+            'role' => UserRole::MINISTER,
+            'can_access_seteban_inscricoes' => true,
+            'is_active' => true,
+        ]);
+
+        $this->assertTrue($ministerWithSeteban->can('seteban_inscricoes.view'));
+        $this->assertTrue($ministerWithSeteban->can('viewAny', SetebanInscricao::class));
+        $this->assertTrue($ministerWithSeteban->can('view', $inscricao));
+        $this->assertFalse($ministerWithSeteban->can('create', SetebanInscricao::class));
+        $this->assertFalse($ministerWithSeteban->can('update', $inscricao));
+        $this->assertFalse($ministerWithSeteban->can('delete', $inscricao));
+        $this->assertFalse($ministerWithSeteban->can('deleteAny', SetebanInscricao::class));
+
+        $ministerWithoutSeteban = User::factory()->create([
+            'role' => UserRole::MINISTER,
+            'can_access_seteban_inscricoes' => false,
+            'is_active' => true,
+        ]);
+
+        $this->assertFalse($ministerWithoutSeteban->can('seteban_inscricoes.view'));
+        $this->assertFalse($ministerWithoutSeteban->can('viewAny', SetebanInscricao::class));
+        $this->assertFalse($ministerWithoutSeteban->can('view', $inscricao));
+
+        $inactiveMinisterWithSeteban = User::factory()->create([
+            'role' => UserRole::MINISTER,
+            'can_access_seteban_inscricoes' => true,
+            'is_active' => false,
+        ]);
+
+        $this->assertFalse($inactiveMinisterWithSeteban->can('seteban_inscricoes.view'));
+        $this->assertFalse($inactiveMinisterWithSeteban->can('viewAny', SetebanInscricao::class));
+        $this->assertFalse($inactiveMinisterWithSeteban->can('view', $inscricao));
+    }
+
     public function test_other_roles_are_denied_all_actions(): void
     {
         $inscricao = SetebanInscricao::factory()->create();

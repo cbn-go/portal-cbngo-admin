@@ -112,4 +112,12 @@ class UserPolicy
 
         return true;
     }
+
+    /**
+     * Apenas Super Administrador ativo pode conceder ou revogar acesso adicional ao SETEBAN-GO.
+     */
+    public function manageSetebanAccess(User $actor): bool
+    {
+        return $actor->is_active && $actor->role === UserRole::SUPER_ADMIN;
+    }
 }
