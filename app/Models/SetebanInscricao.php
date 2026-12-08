@@ -120,4 +120,34 @@ class SetebanInscricao extends Model
     {
         return $query->where('seteban_inscricoes.created_at', '>=', now()->subDays($dias));
     }
+
+    public function whatsappUrl(): ?string
+    {
+        $raw = filled($this->whatsapp_digits) ? $this->whatsapp_digits : (string) $this->whatsapp;
+        $digits = self::normalizeWhatsappSearchDigits($raw);
+
+        if ($digits === '') {
+            return null;
+        }
+
+        $curso = self::cursoLabel((string) $this->curso);
+        $unidade = self::unidadeLabel((string) $this->unidade);
+        $mensagem = "Olá, {$this->nome}! Aqui é da secretaria do SETEBAN-GO. Recebemos sua pré-inscrição para o curso {$curso} ({$unidade}) e estamos à disposição para auxiliar na sua matrícula.";
+
+        return 'https://wa.me/55'.$digits.'?text='.rawurlencode($mensagem);
+    }
+
+    public function mailtoUrl(): ?string
+    {
+        $email = trim(preg_replace('/[\r\n\0]+/', '', (string) $this->email) ?? '');
+
+        if ($email === '') {
+            return null;
+        }
+
+        $curso = self::cursoLabel((string) $this->curso);
+        $subject = "SETEBAN-GO — Pré-inscrição ({$curso})";
+
+        return 'mailto:'.$email.'?subject='.rawurlencode($subject);
+    }
 }

@@ -17,6 +17,20 @@ class ListSetebanInscricoes extends ListRecords
     }
 
     /**
+     * Salva na sessão o contexto de filtros/busca da listagem para a navegação
+     * anterior/próxima na ficha de detalhe.
+     */
+    protected function applyFiltersToTableQuery(Builder $query): Builder
+    {
+        session()->put(SetebanInscricaoResource::LIST_CONTEXT_SESSION_KEY, [
+            'filters' => $this->tableFilters ?? [],
+            'search' => $this->getTableSearch(),
+        ]);
+
+        return parent::applyFiltersToTableQuery($query);
+    }
+
+    /**
      * Quando o termo de busca contém apenas caracteres de telefone (ex.: "(62) 98163-1570",
      * "+55 (62) 98163-1570", "62981631570" ou "99222-3344"), normaliza a string inteira
      * antes do split por espaços do Filament para permitir DDI +55 e aproveitar o índice
