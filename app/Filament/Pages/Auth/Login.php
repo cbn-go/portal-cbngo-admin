@@ -306,7 +306,7 @@ class Login extends BaseLogin
         $this->clearRateLimiter('authenticate', static::class);
         session()->regenerate();
 
-        if (! $user->canAccessPanel(Filament::getCurrentPanel())) {
+        if (! $user->canAccessPanel(Filament::getCurrentPanel()) || $user->role->isSetebanSecretary()) {
             $destinationUrl = $user->getDefaultPanelUrl();
 
             return new class($destinationUrl) implements LoginResponse

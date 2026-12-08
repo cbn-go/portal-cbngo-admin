@@ -11,6 +11,11 @@ class ListSetebanInscricoes extends ListRecords
 {
     protected static string $resource = SetebanInscricaoResource::class;
 
+    public function getSubheading(): string
+    {
+        return SetebanInscricao::lgpdNotice();
+    }
+
     protected function getHeaderActions(): array
     {
         return [];

@@ -162,3 +162,27 @@ O teste [`tests/Feature/Database/SetebanSiteMysqlPrivilegesTest.php`](../tests/F
 1. Provisionamento do usuário `seteban_site` com `GRANT INSERT ON <db>.seteban_inscricoes`.
 2. Conexão PDO independente executando `INSERT` com prepared statement (deve persistir a linha).
 3. Bloqueio explícito (MySQL error `1142`) para `SELECT`, `UPDATE` e `DELETE` em `seteban_inscricoes`, além de `SELECT` em `users`.
+
+---
+
+## LGPD, Controle de Acesso (RBAC) e Retenção de Dados
+
+As pré-inscrições contêm dados pessoais de candidatos (nome, e-mail, WhatsApp, cidade/UF, igreja e pastor), coletados sob consentimento explícito (`lgpd_consentimento_em`) exclusivamente para atendimento e processo de matrícula no SETEBAN-GO.
+
+### Controle de acesso (RBAC)
+- **Permissão:** `seteban_inscricoes.view` (registrada em `AppServiceProvider` e aplicada pela `SetebanInscricaoPolicy`).
+- **Perfis autorizados:** apenas **`Secretaria SETEBAN`** (`UserRole::SETEBAN_SECRETARY`, slug `seteban_secretary`) e **`Super Administrador`** (`UserRole::SUPER_ADMIN`), desde que ativos (`is_active = true`).
+- **Isolamento do perfil `Secretaria SETEBAN`:** acessa exclusivamente o módulo `/admin/seteban/inscricoes` (listagem e ficha); visitas a `/admin` redirecionam diretamente para o módulo, e todas as demais rotas do painel da CBN-GO retornam `403`.
+- **Demais perfis da CBN-GO:** não veem o módulo e recebem `403` em qualquer tentativa de acesso direto à lista ou à ficha.
+- **Somente leitura na v1:** `SetebanInscricaoPolicy` nega `create`, `update`, `delete` e `deleteAny` para todos os perfis.
+- **Atribuição de perfil:** apenas `Super Administrador` pode atribuir o perfil `Secretaria SETEBAN` em `/admin/users`.
+
+### Auditoria de acesso às fichas
+- Toda abertura autorizada de uma ficha (`ViewSetebanInscricao::mount`) grava um registro imutável em `seteban_inscricao_access_logs` (`inscricao_id`, `user_id`, `ip`, `user_agent` e `accessed_at`).
+- Tentativas negadas (`403`) são bloqueadas antes da abertura e não geram registros de leitura.
+
+### Aviso de finalidade e prazo de retenção
+- **Aviso no módulo:** exibido no topo da listagem e da ficha de cada pré-inscrição, reforçando o uso exclusivo para contato de matrícula e o registro dos acessos.
+- **Prazo de retenção acordado:** **12 meses** a partir da data da pré-inscrição (`created_at`), cobrindo dois ciclos semestrais de matrícula. O valor é mantido em `config/seteban.php` (`lgpd.retention_months = 12`).
+- **Exclusão / anonimização automatizada:** fora do escopo da v1; será implementada em uma próxima versão com comando agendado respeitando `config('seteban.lgpd.retention_months')`.
+

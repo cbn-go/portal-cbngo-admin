@@ -84,7 +84,7 @@ class UserResource extends Resource
                                 }
 
                                 return collect(UserRole::cases())
-                                    ->filter(fn (UserRole $role): bool => $role !== UserRole::SUPER_ADMIN)
+                                    ->filter(fn (UserRole $role): bool => ! in_array($role, [UserRole::SUPER_ADMIN, UserRole::SETEBAN_SECRETARY], true))
                                     ->mapWithKeys(fn (UserRole $role): array => [$role->value => $role->getLabel()])
                                     ->all();
                             })

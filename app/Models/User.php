@@ -192,7 +192,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
         }
 
         return match ($panel->getId()) {
-            'admin' => $this->hasAdminPanelAccess(),
+            'admin' => $this->hasAdminPanelAccess() || $this->role->isSetebanSecretary(),
             'portal' => $this->role->hasPortalPanelAccess(),
             'ormiban' => $this->role->hasOrmibanPanelAccess(),
             'juban' => $this->role->hasJubanPanelAccess(),
@@ -203,6 +203,10 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
 
     public function getDefaultPanelUrl(): string
     {
+        if ($this->role->isSetebanSecretary()) {
+            return url('/admin/seteban/inscricoes');
+        }
+
         $panelId = match (true) {
             $this->role->hasAdminPanelAccess() => 'admin',
             $this->role->isMinister() => 'ormiban',
@@ -231,7 +235,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
         }
 
         $panelId = match (true) {
-            $this->role->hasAdminPanelAccess() => 'admin',
+            $this->role->hasAdminPanelAccess() || $this->role->isSetebanSecretary() => 'admin',
             $this->role->isMinister() => 'ormiban',
             $this->role->isJubanTreasurer() || $this->role->isJubanPresident() => 'juban',
             $this->role->isFiscalCouncil() => 'conselho-fiscal',

@@ -26,4 +26,16 @@ return [
     'cursos' => [
         'bacharel-livre-em-teologia' => 'Bacharel Livre em Teologia',
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Cuidados de LGPD e Retenção de Dados
+    |--------------------------------------------------------------------------
+    | Prazo de retenção acordado para pré-inscrições (exclusão/anonimização
+    | automatizada prevista para versão futura).
+    */
+    'lgpd' => [
+        'retention_months' => 12,
+        'notice' => 'LGPD: dados pessoais destinados exclusivamente ao contato de matrícula no SETEBAN-GO. Todo acesso às fichas é registrado. Prazo de retenção: 12 meses.',
+    ],
 ];

@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Enums\PublishStatus;
 use App\Filament\Resources\ArticleResource;
 use App\Filament\Resources\NewsResource;
+use App\Filament\Resources\SetebanInscricaoResource;
 use App\Filament\Resources\SocialProjectResource;
 use App\Filament\Widgets\PendingReviewWidget;
 use App\Filament\Widgets\PortalSummaryWidget;
@@ -31,6 +32,18 @@ class Dashboard extends BaseDashboard
     protected static ?string $title = 'Visão Geral';
 
     protected static string $view = 'filament.pages.dashboard';
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return ! (auth()->user()?->role->isSetebanSecretary() ?? false);
+    }
+
+    public function mount(): void
+    {
+        if (auth()->user()?->role->isSetebanSecretary() ?? false) {
+            $this->redirect(SetebanInscricaoResource::getUrl('index', panel: 'admin'));
+        }
+    }
 
     public function getTitle(): string|Htmlable
     {

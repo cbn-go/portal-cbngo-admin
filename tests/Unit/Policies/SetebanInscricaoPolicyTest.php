@@ -30,6 +30,7 @@ class SetebanInscricaoPolicyTest extends TestCase
         ]);
         $inscricao = SetebanInscricao::factory()->create();
 
+        $this->assertTrue($admin->can('seteban_inscricoes.view'));
         $this->assertTrue($admin->can('viewAny', SetebanInscricao::class));
         $this->assertTrue($admin->can('view', $inscricao));
 
@@ -42,6 +43,24 @@ class SetebanInscricaoPolicyTest extends TestCase
         $this->assertFalse($this->policy->update($admin, $inscricao));
         $this->assertFalse($this->policy->delete($admin, $inscricao));
         $this->assertFalse($this->policy->deleteAny($admin));
+    }
+
+    public function test_seteban_secretary_can_only_view_and_never_write(): void
+    {
+        $secretary = User::factory()->create([
+            'role' => UserRole::SETEBAN_SECRETARY,
+            'is_active' => true,
+        ]);
+        $inscricao = SetebanInscricao::factory()->create();
+
+        $this->assertTrue($secretary->can('seteban_inscricoes.view'));
+        $this->assertTrue($secretary->can('viewAny', SetebanInscricao::class));
+        $this->assertTrue($secretary->can('view', $inscricao));
+
+        $this->assertFalse($secretary->can('create', SetebanInscricao::class));
+        $this->assertFalse($secretary->can('update', $inscricao));
+        $this->assertFalse($secretary->can('delete', $inscricao));
+        $this->assertFalse($secretary->can('deleteAny', SetebanInscricao::class));
     }
 
     public function test_other_roles_are_denied_all_actions(): void
@@ -64,6 +83,7 @@ class SetebanInscricaoPolicyTest extends TestCase
                 'is_active' => true,
             ]);
 
+            $this->assertFalse($user->can('seteban_inscricoes.view'), "Role {$role->value} não deveria ter seteban_inscricoes.view.");
             $this->assertFalse($user->can('viewAny', SetebanInscricao::class), "Role {$role->value} não deveria ver listagem.");
             $this->assertFalse($user->can('view', $inscricao), "Role {$role->value} não deveria ver ficha.");
             $this->assertFalse($user->can('create', SetebanInscricao::class));
@@ -81,10 +101,20 @@ class SetebanInscricaoPolicyTest extends TestCase
         ]);
         $inscricao = SetebanInscricao::factory()->create();
 
+        $this->assertFalse($inactiveAdmin->can('seteban_inscricoes.view'));
         $this->assertFalse($inactiveAdmin->can('viewAny', SetebanInscricao::class));
         $this->assertFalse($inactiveAdmin->can('view', $inscricao));
         $this->assertFalse($inactiveAdmin->can('create', SetebanInscricao::class));
         $this->assertFalse($inactiveAdmin->can('update', $inscricao));
         $this->assertFalse($inactiveAdmin->can('delete', $inscricao));
+
+        $inactiveSecretary = User::factory()->create([
+            'role' => UserRole::SETEBAN_SECRETARY,
+            'is_active' => false,
+        ]);
+
+        $this->assertFalse($inactiveSecretary->can('seteban_inscricoes.view'));
+        $this->assertFalse($inactiveSecretary->can('viewAny', SetebanInscricao::class));
+        $this->assertFalse($inactiveSecretary->can('view', $inscricao));
     }
 }

@@ -80,6 +80,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(SocialProject::class, SocialProjectPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
 
+        Gate::define('seteban_inscricoes.view', fn (User $user): bool => $user->is_active && $user->role->canViewSetebanInscricoes());
+
         // Mapa do Painel de Estratégia: Leaflet versionado no repositório e
         // carregado só na Visão de Goiás. Publicado em public/ com `filament:assets`.
         FilamentAsset::register([
