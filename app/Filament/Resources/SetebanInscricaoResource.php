@@ -6,6 +6,8 @@ use App\Filament\Resources\SetebanInscricaoResource\Pages;
 use App\Models\SetebanInscricao;
 use Filament\Forms;
 use Filament\Forms\Set;
+use Filament\Infolists;
+use Filament\Infolists\Infolist;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Filters\Indicator;
@@ -15,10 +17,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
- * Listagem somente leitura das pré-inscrições gravadas pelo site do SETEBAN-GO.
+ * Listagem e ficha somente leitura das pré-inscrições gravadas pelo site do SETEBAN-GO.
  */
 class SetebanInscricaoResource extends Resource
 {
+    public const LIST_CONTEXT_SESSION_KEY = 'seteban_inscricoes.list_context';
+
     protected static ?string $model = SetebanInscricao::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-academic-cap';
@@ -72,6 +76,86 @@ class SetebanInscricaoResource extends Resource
     public static function getNavigationBadgeTooltip(): ?string
     {
         return 'Inscrições nos últimos 7 dias';
+    }
+
+    public static function infolist(Infolist $infolist): Infolist
+    {
+        return $infolist
+            ->schema([
+                Infolists\Components\Section::make('Candidato')
+                    ->columns(2)
+                    ->schema([
+                        Infolists\Components\TextEntry::make('nome')
+                            ->label('Nome')
+                            ->weight('semibold'),
+
+                        Infolists\Components\TextEntry::make('email')
+                            ->label('E-mail')
+                            ->copyable(),
+
+                        Infolists\Components\TextEntry::make('whatsapp')
+                            ->label('WhatsApp')
+                            ->copyable(),
+
+                        Infolists\Components\TextEntry::make('cidade_uf')
+                            ->label('Cidade/UF')
+                            ->placeholder('—'),
+                    ]),
+
+                Infolists\Components\Section::make('Igreja')
+                    ->columns(2)
+                    ->schema([
+                        Infolists\Components\TextEntry::make('igreja')
+                            ->label('Igreja')
+                            ->placeholder('—'),
+
+                        Infolists\Components\TextEntry::make('pastor')
+                            ->label('Pastor')
+                            ->placeholder('—'),
+                    ]),
+
+                Infolists\Components\Section::make('Interesse')
+                    ->columns(3)
+                    ->schema([
+                        Infolists\Components\TextEntry::make('curso')
+                            ->label('Curso')
+                            ->formatStateUsing(fn (string $state): string => SetebanInscricao::cursoLabel($state)),
+
+                        Infolists\Components\TextEntry::make('modalidade')
+                            ->label('Modalidade')
+                            ->placeholder('—'),
+
+                        Infolists\Components\TextEntry::make('unidade')
+                            ->label('Unidade')
+                            ->formatStateUsing(fn (string $state): string => SetebanInscricao::unidadeLabel($state))
+                            ->badge()
+                            ->color('info'),
+
+                        // Texto puro escapado pelo Blade (nunca usar ->html() para evitar XSS do formulário público).
+                        Infolists\Components\TextEntry::make('observacoes')
+                            ->label('Observações')
+                            ->placeholder('Nenhuma observação informada.')
+                            ->extraAttributes(['class' => 'whitespace-pre-line'])
+                            ->columnSpanFull(),
+                    ]),
+
+                Infolists\Components\Section::make('Registro')
+                    ->columns(3)
+                    ->schema([
+                        Infolists\Components\TextEntry::make('created_at')
+                            ->label('Data da inscrição')
+                            ->dateTime('d/m/Y H:i'),
+
+                        Infolists\Components\TextEntry::make('origem')
+                            ->label('Origem')
+                            ->badge()
+                            ->color('gray'),
+
+                        Infolists\Components\TextEntry::make('lgpd_consentimento_em')
+                            ->label('Consentimento LGPD')
+                            ->dateTime('d/m/Y H:i'),
+                    ]),
+            ]);
     }
 
     public static function table(Table $table): Table
@@ -180,38 +264,7 @@ class SetebanInscricaoResource extends Resource
                                 }
                             }),
                     ])
-                    ->query(function (Builder $query, array $data): Builder {
-                        $atalho = $data['atalho'] ?? null;
-
-                        if ($atalho === 'ultimos_7_dias') {
-                            return $query->where('seteban_inscricoes.created_at', '>=', now()->subDays(7));
-                        }
-
-                        if ($atalho === 'este_mes') {
-                            return $query->whereBetween('seteban_inscricoes.created_at', [
-                                now()->startOfMonth(),
-                                now()->endOfMonth(),
-                            ]);
-                        }
-
-                        return $query
-                            ->when(
-                                $data['from'] ?? null,
-                                fn (Builder $q, string $date): Builder => $q->where(
-                                    'seteban_inscricoes.created_at',
-                                    '>=',
-                                    Carbon::parse($date)->startOfDay()
-                                )
-                            )
-                            ->when(
-                                $data['until'] ?? null,
-                                fn (Builder $q, string $date): Builder => $q->where(
-                                    'seteban_inscricoes.created_at',
-                                    '<=',
-                                    Carbon::parse($date)->endOfDay()
-                                )
-                            );
-                    })
+                    ->query(fn (Builder $query, array $data): Builder => self::applyPeriodFilter($query, $data))
                     ->indicateUsing(function (array $data): array {
                         $indicators = [];
                         $atalho = $data['atalho'] ?? null;
@@ -239,14 +292,124 @@ class SetebanInscricaoResource extends Resource
                         return $indicators;
                     }),
             ])
-            ->actions([])
+            ->actions([
+                Tables\Actions\ViewAction::make()->label('Ver ficha'),
+            ])
             ->bulkActions([]);
+    }
+
+    /**
+     * Aplica o filtro de período de forma sargável no índice `created_at`.
+     *
+     * @param  Builder<SetebanInscricao>  $query
+     * @param  array<string, mixed>  $data
+     * @return Builder<SetebanInscricao>
+     */
+    public static function applyPeriodFilter(Builder $query, array $data): Builder
+    {
+        $atalho = $data['atalho'] ?? null;
+
+        if ($atalho === 'ultimos_7_dias') {
+            return $query->where('seteban_inscricoes.created_at', '>=', now()->subDays(7));
+        }
+
+        if ($atalho === 'este_mes') {
+            return $query->whereBetween('seteban_inscricoes.created_at', [
+                now()->startOfMonth(),
+                now()->endOfMonth(),
+            ]);
+        }
+
+        return $query
+            ->when(
+                $data['from'] ?? null,
+                fn (Builder $q, string $date): Builder => $q->where(
+                    'seteban_inscricoes.created_at',
+                    '>=',
+                    Carbon::parse($date)->startOfDay()
+                )
+            )
+            ->when(
+                $data['until'] ?? null,
+                fn (Builder $q, string $date): Builder => $q->where(
+                    'seteban_inscricoes.created_at',
+                    '<=',
+                    Carbon::parse($date)->endOfDay()
+                )
+            );
+    }
+
+    /**
+     * Reaplica filtros e busca ativos da listagem para a navegação anterior/próxima na ficha.
+     *
+     * @param  Builder<SetebanInscricao>  $query
+     * @param  array<string, mixed>  $filters
+     * @return Builder<SetebanInscricao>
+     */
+    public static function applyListContext(Builder $query, array $filters = [], ?string $search = null): Builder
+    {
+        $unidade = $filters['unidade']['value'] ?? null;
+        if (is_string($unidade) && filled($unidade)) {
+            $query->where('seteban_inscricoes.unidade', $unidade);
+        }
+
+        $curso = $filters['curso']['value'] ?? null;
+        if (is_string($curso) && filled($curso)) {
+            $query->where('seteban_inscricoes.curso', $curso);
+        }
+
+        $periodo = $filters['periodo'] ?? null;
+        if (is_array($periodo)) {
+            self::applyPeriodFilter($query, $periodo);
+        }
+
+        $search = is_string($search) ? trim($search) : '';
+        if ($search === '') {
+            return $query;
+        }
+
+        if (preg_match('/^[\d\s()+\-.]+$/', $search) === 1) {
+            $digits = SetebanInscricao::normalizeWhatsappSearchDigits($search);
+
+            if ($digits !== '') {
+                return $query->where(function (Builder $subQuery) use ($digits, $search): void {
+                    if (strlen($digits) === 11) {
+                        $subQuery->where('seteban_inscricoes.whatsapp_digits', $digits);
+                    } else {
+                        $subQuery->where('seteban_inscricoes.whatsapp_digits', 'like', '%'.$digits.'%');
+                    }
+
+                    $subQuery->orWhere('seteban_inscricoes.nome', 'like', '%'.$search.'%')
+                        ->orWhere('seteban_inscricoes.email', 'like', '%'.$search.'%');
+                });
+            }
+        }
+
+        $words = array_filter(
+            preg_split('/\s+/', $search) ?: [],
+            fn (string $word): bool => $word !== ''
+        );
+
+        foreach ($words as $word) {
+            $digits = SetebanInscricao::normalizeWhatsappSearchDigits($word);
+            $query->where(function (Builder $subQuery) use ($word, $digits): void {
+                $subQuery->where('seteban_inscricoes.nome', 'like', '%'.$word.'%')
+                    ->orWhere('seteban_inscricoes.email', 'like', '%'.$word.'%');
+
+                if ($digits !== '') {
+                    $subQuery->orWhere('seteban_inscricoes.whatsapp_digits', 'like', '%'.$digits.'%');
+                }
+            });
+        }
+
+        return $query;
     }
 
     public static function getPages(): array
     {
         return [
             'index' => Pages\ListSetebanInscricoes::route('/'),
+            'view' => Pages\ViewSetebanInscricao::route('/{record}'),
         ];
     }
 }

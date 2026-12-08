@@ -88,4 +88,55 @@ class SetebanInscricaoTest extends TestCase
         $this->assertSame('981631570', SetebanInscricao::normalizeWhatsappSearchDigits('98163-1570'));
         $this->assertSame('', SetebanInscricao::normalizeWhatsappSearchDigits('Maria Clara'));
     }
+
+    public function test_whatsapp_url_includes_ddi_55_without_duplicating_and_initial_message(): void
+    {
+        $inscricao = SetebanInscricao::factory()->make([
+            'nome' => 'Maria Clara',
+            'whatsapp' => '(62) 98163-1570',
+            'whatsapp_digits' => '62981631570',
+            'curso' => 'bacharel-livre-em-teologia',
+            'unidade' => 'sede',
+        ]);
+
+        $url = $inscricao->whatsappUrl();
+
+        $this->assertNotNull($url);
+        $this->assertStringStartsWith('https://wa.me/5562981631570?text=', $url);
+        $this->assertStringContainsString(rawurlencode('Maria Clara'), $url);
+        $this->assertStringContainsString(rawurlencode('Bacharel Livre em Teologia'), $url);
+        $this->assertStringContainsString(rawurlencode('Sede — Goiânia'), $url);
+
+        // Não duplica DDI 55 quando whatsapp_digits já começa com 55 (12 ou 13 dígitos)
+        $comDdi = SetebanInscricao::factory()->make([
+            'whatsapp_digits' => '5562981631570',
+        ]);
+        $this->assertStringStartsWith('https://wa.me/5562981631570?text=', (string) $comDdi->whatsappUrl());
+
+        // Sem dígitos retorna null
+        $semTelefone = SetebanInscricao::factory()->make([
+            'whatsapp' => '',
+            'whatsapp_digits' => '',
+        ]);
+        $this->assertNull($semTelefone->whatsappUrl());
+    }
+
+    public function test_mailto_url_sanitizes_email_and_includes_subject(): void
+    {
+        $inscricao = SetebanInscricao::factory()->make([
+            'email' => "maria@example.com\r\nBcc:evil@example.com",
+            'curso' => 'bacharel-livre-em-teologia',
+        ]);
+
+        $url = $inscricao->mailtoUrl();
+
+        $this->assertNotNull($url);
+        $this->assertStringStartsWith('mailto:maria@example.comBcc:evil@example.com?subject=', $url);
+        $this->assertStringNotContainsString("\r", $url);
+        $this->assertStringNotContainsString("\n", $url);
+        $this->assertStringContainsString(rawurlencode('Bacharel Livre em Teologia'), $url);
+
+        $semEmail = SetebanInscricao::factory()->make(['email' => '   ']);
+        $this->assertNull($semEmail->mailtoUrl());
+    }
 }
