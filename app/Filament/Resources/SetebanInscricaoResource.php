@@ -82,6 +82,11 @@ class SetebanInscricaoResource extends Resource
     {
         return $infolist
             ->schema([
+                Infolists\Components\Section::make('Proteção de Dados (LGPD)')
+                    ->description(fn (): string => SetebanInscricao::lgpdNotice())
+                    ->compact()
+                    ->schema([]),
+
                 Infolists\Components\Section::make('Candidato')
                     ->columns(2)
                     ->schema([

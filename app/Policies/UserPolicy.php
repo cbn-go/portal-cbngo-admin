@@ -106,7 +106,7 @@ class UserPolicy
 
         $roleEnum = is_string($role) ? UserRole::tryFrom($role) : $role;
 
-        if ($roleEnum === UserRole::SUPER_ADMIN) {
+        if (in_array($roleEnum, [UserRole::SUPER_ADMIN, UserRole::SETEBAN_SECRETARY], true)) {
             return $actor->role === UserRole::SUPER_ADMIN;
         }
 

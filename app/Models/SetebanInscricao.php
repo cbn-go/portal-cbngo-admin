@@ -6,6 +6,7 @@ use Database\Factories\SetebanInscricaoFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -149,5 +150,21 @@ class SetebanInscricao extends Model
         $subject = "SETEBAN-GO — Pré-inscrição ({$curso})";
 
         return 'mailto:'.$email.'?subject='.rawurlencode($subject);
+    }
+
+    /**
+     * @return HasMany<SetebanInscricaoAccessLog, $this>
+     */
+    public function accessLogs(): HasMany
+    {
+        return $this->hasMany(SetebanInscricaoAccessLog::class, 'inscricao_id');
+    }
+
+    public static function lgpdNotice(): string
+    {
+        return (string) config(
+            'seteban.lgpd.notice',
+            'LGPD: dados pessoais destinados exclusivamente ao contato de matrícula no SETEBAN-GO.'
+        );
     }
 }

@@ -11,48 +11,68 @@ class SetebanInscricoesMigrationTest extends TestCase
 {
     private const MIGRATION_FILE = 'migrations/2026_12_08_150000_create_seteban_inscricoes_table.php';
 
+    private const ACCESS_LOGS_MIGRATION_FILE = 'migrations/2026_12_08_160000_create_seteban_inscricao_access_logs_table.php';
+
     public function test_migration_runs_and_rolls_back_without_errors(): void
     {
         $migrationPath = database_path(self::MIGRATION_FILE);
         $this->assertFileExists($migrationPath);
 
-        if (Schema::hasTable('seteban_inscricoes')) {
+        $hadAccessLogsTable = Schema::hasTable('seteban_inscricao_access_logs');
+
+        try {
+            // Ordem reversa de dependência (FK): remove tabela filha antes da tabela pai
+            if ($hadAccessLogsTable) {
+                $this->invokeMigration('down', self::ACCESS_LOGS_MIGRATION_FILE);
+                $this->assertFalse(Schema::hasTable('seteban_inscricao_access_logs'));
+            }
+
+            if (Schema::hasTable('seteban_inscricoes')) {
+                $this->invokeMigration('down');
+            }
+
+            $this->assertFalse(Schema::hasTable('seteban_inscricoes'));
+
+            $this->invokeMigration('up');
+
+            $this->assertTrue(Schema::hasTable('seteban_inscricoes'));
+            $this->assertTrue(Schema::hasColumns('seteban_inscricoes', [
+                'id',
+                'nome',
+                'email',
+                'whatsapp',
+                'whatsapp_digits',
+                'cidade_uf',
+                'igreja',
+                'pastor',
+                'curso',
+                'modalidade',
+                'unidade',
+                'observacoes',
+                'lgpd_consentimento_em',
+                'origem',
+                'created_at',
+            ]));
+            $this->assertFalse(Schema::hasColumn('seteban_inscricoes', 'updated_at'));
+            $this->assertTrue(Schema::hasIndex('seteban_inscricoes', ['whatsapp_digits']));
+            $this->assertTrue(Schema::hasIndex('seteban_inscricoes', ['unidade']));
+            $this->assertTrue(Schema::hasIndex('seteban_inscricoes', ['created_at']));
+
             $this->invokeMigration('down');
+            $this->assertFalse(Schema::hasTable('seteban_inscricoes'));
+
+            // Deixa a tabela recriada para os demais testes da suíte
+            $this->invokeMigration('up');
+            $this->assertTrue(Schema::hasTable('seteban_inscricoes'));
+        } finally {
+            if (! Schema::hasTable('seteban_inscricoes')) {
+                $this->invokeMigration('up');
+            }
+
+            if ($hadAccessLogsTable && ! Schema::hasTable('seteban_inscricao_access_logs')) {
+                $this->invokeMigration('up', self::ACCESS_LOGS_MIGRATION_FILE);
+            }
         }
-
-        $this->assertFalse(Schema::hasTable('seteban_inscricoes'));
-
-        $this->invokeMigration('up');
-
-        $this->assertTrue(Schema::hasTable('seteban_inscricoes'));
-        $this->assertTrue(Schema::hasColumns('seteban_inscricoes', [
-            'id',
-            'nome',
-            'email',
-            'whatsapp',
-            'whatsapp_digits',
-            'cidade_uf',
-            'igreja',
-            'pastor',
-            'curso',
-            'modalidade',
-            'unidade',
-            'observacoes',
-            'lgpd_consentimento_em',
-            'origem',
-            'created_at',
-        ]));
-        $this->assertFalse(Schema::hasColumn('seteban_inscricoes', 'updated_at'));
-        $this->assertTrue(Schema::hasIndex('seteban_inscricoes', ['whatsapp_digits']));
-        $this->assertTrue(Schema::hasIndex('seteban_inscricoes', ['unidade']));
-        $this->assertTrue(Schema::hasIndex('seteban_inscricoes', ['created_at']));
-
-        $this->invokeMigration('down');
-        $this->assertFalse(Schema::hasTable('seteban_inscricoes'));
-
-        // Deixa a tabela recriada para os demais testes da suíte
-        $this->invokeMigration('up');
-        $this->assertTrue(Schema::hasTable('seteban_inscricoes'));
     }
 
     public function test_raw_insert_applies_defaults_and_accepts_nullable_columns(): void
@@ -115,9 +135,9 @@ class SetebanInscricoesMigrationTest extends TestCase
         }
     }
 
-    private function invokeMigration(string $method): void
+    private function invokeMigration(string $method, string $file = self::MIGRATION_FILE): void
     {
-        $migration = require database_path(self::MIGRATION_FILE);
+        $migration = require database_path($file);
         $callback = [$migration, $method];
 
         $this->assertTrue(is_callable($callback), "A migration deve implementar {$method}().");

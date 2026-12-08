@@ -25,6 +25,7 @@ class SchemaIntegrityTest extends TestCase
         $this->assertTrue(Schema::hasTable('municipalities'));
         $this->assertTrue(Schema::hasTable('municipality_indicators'));
         $this->assertTrue(Schema::hasTable('seteban_inscricoes'));
+        $this->assertTrue(Schema::hasTable('seteban_inscricao_access_logs'));
     }
 
     public function test_churches_columns_and_indexes(): void
@@ -356,6 +357,25 @@ class SchemaIntegrityTest extends TestCase
         $this->assertTrue(Schema::hasIndex('seteban_inscricoes', ['whatsapp_digits']));
         $this->assertTrue(Schema::hasIndex('seteban_inscricoes', ['unidade']));
         $this->assertTrue(Schema::hasIndex('seteban_inscricoes', ['created_at']));
+    }
+
+    public function test_seteban_inscricao_access_logs_columns_indexes_and_foreign_keys(): void
+    {
+        $this->assertTrue(Schema::hasColumns('seteban_inscricao_access_logs', [
+            'id',
+            'inscricao_id',
+            'user_id',
+            'ip',
+            'user_agent',
+            'accessed_at',
+        ]));
+
+        $this->assertFalse(Schema::hasColumn('seteban_inscricao_access_logs', 'updated_at'));
+        $this->assertTrue(Schema::hasIndex('seteban_inscricao_access_logs', ['accessed_at']));
+        $this->assertTrue(Schema::hasIndex('seteban_inscricao_access_logs', ['inscricao_id', 'accessed_at']));
+        $this->assertTrue(Schema::hasIndex('seteban_inscricao_access_logs', ['user_id', 'accessed_at']));
+        $this->assertForeignKeyOnDelete('seteban_inscricao_access_logs', 'inscricao_id', 'seteban_inscricoes', 'cascade');
+        $this->assertForeignKeyOnDelete('seteban_inscricao_access_logs', 'user_id', 'users', 'cascade');
     }
 
     private function assertForeignKeyOnDelete(string $table, string $column, string $references, string $onDelete): void

@@ -96,12 +96,14 @@ class UserPolicyTest extends TestCase
 
         // Super Admin pode atribuir qualquer role
         $this->assertTrue($this->policy->assignRole($superAdmin, UserRole::SUPER_ADMIN));
+        $this->assertTrue($this->policy->assignRole($superAdmin, UserRole::SETEBAN_SECRETARY));
         $this->assertTrue($this->policy->assignRole($superAdmin, UserRole::CONVENTION_EDITOR));
         $this->assertTrue($this->policy->assignRole($superAdmin, UserRole::AUTHOR));
         $this->assertTrue($this->policy->assignRole($superAdmin, UserRole::CHURCH_REPRESENTATIVE));
 
-        // Editor não pode atribuir super_admin
+        // Editor não pode atribuir super_admin nem seteban_secretary
         $this->assertFalse($this->policy->assignRole($editor, UserRole::SUPER_ADMIN));
+        $this->assertFalse($this->policy->assignRole($editor, UserRole::SETEBAN_SECRETARY));
         $this->assertTrue($this->policy->assignRole($editor, UserRole::CONVENTION_EDITOR));
         $this->assertTrue($this->policy->assignRole($editor, UserRole::AUTHOR));
         $this->assertTrue($this->policy->assignRole($editor, UserRole::CHURCH_REPRESENTATIVE));

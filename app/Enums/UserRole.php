@@ -15,6 +15,7 @@ enum UserRole: string implements HasColor, HasLabel
     case JUBAN_TREASURER = 'juban_treasurer';
     case JUBAN_PRESIDENT = 'juban_president';
     case FISCAL_COUNCIL = 'fiscal_council';
+    case SETEBAN_SECRETARY = 'seteban_secretary';
 
     public function getLabel(): string
     {
@@ -27,6 +28,7 @@ enum UserRole: string implements HasColor, HasLabel
             self::JUBAN_TREASURER => 'Tesouraria JUBAN',
             self::JUBAN_PRESIDENT => 'Presidência JUBAN',
             self::FISCAL_COUNCIL => 'Conselho Fiscal',
+            self::SETEBAN_SECRETARY => 'Secretaria SETEBAN',
         };
     }
 
@@ -41,6 +43,7 @@ enum UserRole: string implements HasColor, HasLabel
             self::JUBAN_TREASURER => 'info',
             self::JUBAN_PRESIDENT => 'primary',
             self::FISCAL_COUNCIL => 'warning',
+            self::SETEBAN_SECRETARY => 'info',
         };
     }
 
@@ -82,6 +85,16 @@ enum UserRole: string implements HasColor, HasLabel
     public function isFiscalCouncil(): bool
     {
         return $this === self::FISCAL_COUNCIL;
+    }
+
+    public function isSetebanSecretary(): bool
+    {
+        return $this === self::SETEBAN_SECRETARY;
+    }
+
+    public function canViewSetebanInscricoes(): bool
+    {
+        return in_array($this, [self::SUPER_ADMIN, self::SETEBAN_SECRETARY], true);
     }
 
     public function hasFiscalCouncilPanelAccess(): bool

@@ -4,6 +4,8 @@ namespace App\Filament\Resources\SetebanInscricaoResource\Pages;
 
 use App\Filament\Resources\SetebanInscricaoResource;
 use App\Models\SetebanInscricao;
+use App\Models\SetebanInscricaoAccessLog;
+use App\Models\User;
 use Filament\Actions;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Enums\IconPosition;
@@ -16,6 +18,23 @@ use Illuminate\Database\Eloquent\Builder;
 class ViewSetebanInscricao extends ViewRecord
 {
     protected static string $resource = SetebanInscricaoResource::class;
+
+    public function mount(int|string $record): void
+    {
+        parent::mount($record);
+
+        /** @var User|null $user */
+        $user = auth()->user();
+
+        if ($user !== null) {
+            SetebanInscricaoAccessLog::recordAccess(
+                $this->record,
+                $user,
+                request()->ip(),
+                request()->userAgent(),
+            );
+        }
+    }
 
     public function getTitle(): string|Htmlable
     {
