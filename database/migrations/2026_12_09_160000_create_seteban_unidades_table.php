@@ -36,6 +36,11 @@ return new class extends Migration
             $table->dateTime('updated_at')->useCurrent();
 
             $table->index(['ativa', 'ordem']);
+        });
+
+        // A FK autorreferenciada em `slug` deve rodar após o `Schema::create` para que o índice
+        // UNIQUE em `slug` já exista no MySQL 8.0 antes de adicionar a constraint (evita erro 1822).
+        Schema::table('seteban_unidades', function (Blueprint $table): void {
             $table->foreign('vinculada_a')
                 ->references('slug')
                 ->on('seteban_unidades')
