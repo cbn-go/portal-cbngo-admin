@@ -51,6 +51,7 @@ return [
         'seteban_conteudo_versao',
         'seteban_midias',
         'seteban_unidades',
+        'seteban_horarios',
     ],
 
     /*

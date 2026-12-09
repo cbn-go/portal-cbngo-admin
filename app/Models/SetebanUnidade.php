@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SetebanHorarioTipo;
 use App\Enums\SetebanUnidadeTipo;
 use App\Models\Concerns\TracksSetebanContent;
 use App\Services\Seteban\SetebanImageService;
@@ -182,6 +183,55 @@ class SetebanUnidade extends Model
     public function extensoesVinculadas(): HasMany
     {
         return $this->hasMany(self::class, 'vinculada_a', 'slug');
+    }
+
+    /**
+     * @return HasMany<SetebanHorario, $this>
+     */
+    public function horarios(): HasMany
+    {
+        return $this->hasMany(SetebanHorario::class, 'unidade_id')
+            ->orderBy('ordem')
+            ->orderBy('hora_inicio')
+            ->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<SetebanHorario, $this>
+     */
+    public function horariosAula(): HasMany
+    {
+        return $this->horarios()->where('tipo', SetebanHorarioTipo::AULA->value);
+    }
+
+    /**
+     * @return HasMany<SetebanHorario, $this>
+     */
+    public function horariosAtendimento(): HasMany
+    {
+        return $this->horarios()->where('tipo', SetebanHorarioTipo::ATENDIMENTO->value);
+    }
+
+    /**
+     * Resumo legível dos horários da unidade; nunca retorna vazio (fallback amigável).
+     */
+    public function resumoHorarios(?SetebanHorarioTipo $tipo = null): string
+    {
+        $query = match ($tipo) {
+            SetebanHorarioTipo::AULA => $this->horariosAula(),
+            SetebanHorarioTipo::ATENDIMENTO => $this->horariosAtendimento(),
+            null => $this->horarios(),
+        };
+
+        $horarios = $query->get();
+
+        if ($horarios->isEmpty()) {
+            return SetebanHorario::MENSAGEM_SEM_HORARIO;
+        }
+
+        return $horarios
+            ->map(fn (SetebanHorario $horario): string => $horario->descricaoCompleta())
+            ->implode('; ');
     }
 
     /**

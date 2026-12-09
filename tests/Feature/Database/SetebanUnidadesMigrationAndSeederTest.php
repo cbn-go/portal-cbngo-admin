@@ -15,6 +15,8 @@ class SetebanUnidadesMigrationAndSeederTest extends TestCase
 
     private const MIGRATION_FILE = 'migrations/2026_12_09_160000_create_seteban_unidades_table.php';
 
+    private const CHILD_HORARIOS_MIGRATION_FILE = 'migrations/2026_12_09_170000_create_seteban_horarios_table.php';
+
     public function test_migration_creates_table_columns_indexes_and_rolls_back_cleanly(): void
     {
         $this->assertTrue(Schema::hasTable('seteban_unidades'));
@@ -51,19 +53,34 @@ class SetebanUnidadesMigrationAndSeederTest extends TestCase
         $this->assertTrue(Schema::hasIndex('seteban_unidades', ['ordem']));
         $this->assertTrue(Schema::hasIndex('seteban_unidades', ['ativa', 'ordem']));
 
-        $rolledBack = false;
+        $horariosRolledBack = false;
+        $unidadesRolledBack = false;
 
         try {
+            if (Schema::hasTable('seteban_horarios')) {
+                $this->runMigrationMethod('down', self::CHILD_HORARIOS_MIGRATION_FILE);
+                $horariosRolledBack = true;
+            }
+
             $this->runMigrationMethod('down');
-            $rolledBack = true;
+            $unidadesRolledBack = true;
             $this->assertFalse(Schema::hasTable('seteban_unidades'));
 
             $this->runMigrationMethod('up');
-            $rolledBack = false;
+            $unidadesRolledBack = false;
             $this->assertTrue(Schema::hasTable('seteban_unidades'));
+
+            if ($horariosRolledBack) {
+                $this->runMigrationMethod('up', self::CHILD_HORARIOS_MIGRATION_FILE);
+                $horariosRolledBack = false;
+            }
         } finally {
-            if ($rolledBack) {
+            if ($unidadesRolledBack) {
                 $this->runMigrationMethod('up');
+            }
+
+            if ($horariosRolledBack) {
+                $this->runMigrationMethod('up', self::CHILD_HORARIOS_MIGRATION_FILE);
             }
         }
     }
@@ -140,9 +157,9 @@ class SetebanUnidadesMigrationAndSeederTest extends TestCase
         $this->assertSame('Pr. Direção Atualizada', $sede->fresh()?->direcao);
     }
 
-    private function runMigrationMethod(string $method): void
+    private function runMigrationMethod(string $method, string $relativePath = self::MIGRATION_FILE): void
     {
-        $migration = require database_path(self::MIGRATION_FILE);
+        $migration = require database_path($relativePath);
         $callback = [$migration, $method];
         $this->assertTrue(is_callable($callback), "Método {$method} não encontrado.");
         $callback();

@@ -22,6 +22,7 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
         $this->assertContains('seteban_conteudo_versao', $contentTables);
         $this->assertContains('seteban_midias', $contentTables);
         $this->assertContains('seteban_unidades', $contentTables);
+        $this->assertContains('seteban_horarios', $contentTables);
 
         foreach ($contentTables as $table) {
             $this->assertTrue(Schema::hasTable($table), "Tabela de conteúdo {$table} não existe.");
@@ -53,6 +54,7 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
 
         $midiaId = null;
         $unidadeId = null;
+        $horarioId = null;
 
         try {
             $midiaId = DB::table('seteban_midias')->insertGetId([
@@ -83,6 +85,17 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
                 'updated_at' => now(),
             ]);
 
+            $horarioId = DB::table('seteban_horarios')->insertGetId([
+                'unidade_id' => $unidadeId,
+                'tipo' => 'aula',
+                'dias_semana' => json_encode(['seg', 'qua']),
+                'hora_inicio' => '19:30',
+                'hora_fim' => '21:00',
+                'ordem' => 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
             $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $database);
             $pdo = new PDO($dsn, $readUser, $readPassword, [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -105,6 +118,12 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
             $unidadeRow = $unidadeStmt->fetch(PDO::FETCH_ASSOC);
             $this->assertIsArray($unidadeRow);
             $this->assertSame($unidadeSlug, $unidadeRow['slug']);
+
+            $horarioStmt = $pdo->prepare('SELECT id, tipo, hora_inicio, hora_fim FROM seteban_horarios WHERE id = :id');
+            $horarioStmt->execute(['id' => $horarioId]);
+            $horarioRow = $horarioStmt->fetch(PDO::FETCH_ASSOC);
+            $this->assertIsArray($horarioRow);
+            $this->assertSame('19:30', $horarioRow['hora_inicio']);
 
             // 2. INSERT, UPDATE e DELETE NEGADOS nas tabelas de conteúdo
             $this->assertCommandDenied(
@@ -155,6 +174,22 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
                 'DELETE em seteban_unidades'
             );
 
+            $this->assertCommandDenied(
+                $pdo,
+                "INSERT INTO seteban_horarios (unidade_id, tipo, dias_semana, hora_inicio, hora_fim, ordem) VALUES ({$unidadeId}, 'aula', '[\"sex\"]', '19:00', '20:00', 2)",
+                'INSERT em seteban_horarios'
+            );
+            $this->assertCommandDenied(
+                $pdo,
+                "UPDATE seteban_horarios SET observacao = 'Hack' WHERE id = {$horarioId}",
+                'UPDATE em seteban_horarios'
+            );
+            $this->assertCommandDenied(
+                $pdo,
+                "DELETE FROM seteban_horarios WHERE id = {$horarioId}",
+                'DELETE em seteban_horarios'
+            );
+
             // 3. Acesso NEGADO em seteban_inscricoes, logs internos e tabelas do painel
             $this->assertCommandDenied($pdo, 'SELECT id FROM seteban_inscricoes LIMIT 1', 'SELECT em seteban_inscricoes');
             $this->assertCommandDenied(
@@ -166,6 +201,10 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
             $this->assertCommandDenied($pdo, 'SELECT id FROM seteban_conteudo_audit_logs LIMIT 1', 'SELECT em seteban_conteudo_audit_logs');
             $this->assertCommandDenied($pdo, 'SELECT id FROM users LIMIT 1', 'SELECT em users');
         } finally {
+            if ($horarioId !== null) {
+                DB::table('seteban_horarios')->where('id', $horarioId)->delete();
+            }
+
             if ($unidadeId !== null) {
                 DB::table('seteban_unidades')->where('id', $unidadeId)->delete();
             }
