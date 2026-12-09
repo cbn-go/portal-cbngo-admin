@@ -6,6 +6,7 @@ use App\Enums\PublishStatus;
 use App\Filament\Resources\ArticleResource;
 use App\Filament\Resources\NewsResource;
 use App\Filament\Resources\SetebanInscricaoResource;
+use App\Filament\Resources\SetebanMidiaResource;
 use App\Filament\Resources\SocialProjectResource;
 use App\Filament\Widgets\PendingReviewWidget;
 use App\Filament\Widgets\PortalSummaryWidget;
@@ -42,8 +43,16 @@ class Dashboard extends BaseDashboard
     {
         $user = auth()->user();
 
-        if ($user !== null && ! $user->hasAdminPanelAccess() && $user->canViewSetebanInscricoes()) {
-            $this->redirect(SetebanInscricaoResource::getUrl('index', panel: 'admin'));
+        if ($user !== null && ! $user->hasAdminPanelAccess()) {
+            if ($user->canManageSetebanSite() && ! $user->canViewSetebanInscricoes()) {
+                $this->redirect(SetebanMidiaResource::getUrl('index', panel: 'admin'));
+
+                return;
+            }
+
+            if ($user->canViewSetebanInscricoes()) {
+                $this->redirect(SetebanInscricaoResource::getUrl('index', panel: 'admin'));
+            }
         }
     }
 

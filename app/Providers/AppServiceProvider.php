@@ -15,6 +15,7 @@ use App\Models\Municipality;
 use App\Models\News;
 use App\Models\Notice;
 use App\Models\SetebanInscricao;
+use App\Models\SetebanMidia;
 use App\Models\SocialProject;
 use App\Models\User;
 use App\Policies\ArticlePolicy;
@@ -30,10 +31,12 @@ use App\Policies\MunicipalityPolicy;
 use App\Policies\NewsPolicy;
 use App\Policies\NoticePolicy;
 use App\Policies\SetebanInscricaoPolicy;
+use App\Policies\SetebanMidiaPolicy;
 use App\Policies\SocialProjectPolicy;
 use App\Policies\UserPolicy;
 use App\Services\Ormiban\MinisterDemographics;
 use App\Services\Strategy\StateIndicatorService;
+use App\Support\SetebanSitePermissions;
 use Filament\Support\Assets\AlpineComponent;
 use Filament\Support\Assets\Css;
 use Filament\Support\Assets\Js;
@@ -77,10 +80,20 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(News::class, NewsPolicy::class);
         Gate::policy(Notice::class, NoticePolicy::class);
         Gate::policy(SetebanInscricao::class, SetebanInscricaoPolicy::class);
+        Gate::policy(SetebanMidia::class, SetebanMidiaPolicy::class);
         Gate::policy(SocialProject::class, SocialProjectPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
 
         Gate::define('seteban_inscricoes.view', fn (User $user): bool => $user->canViewSetebanInscricoes());
+
+        foreach (SetebanSitePermissions::RESOURCES as $resource) {
+            foreach (SetebanSitePermissions::ACTIONS as $action) {
+                Gate::define(
+                    SetebanSitePermissions::gateName($resource, $action),
+                    fn (User $user): bool => $user->canSetebanSiteAction($resource, $action)
+                );
+            }
+        }
 
         // Mapa do Painel de Estratégia: Leaflet versionado no repositório e
         // carregado só na Visão de Goiás. Publicado em public/ com `filament:assets`.

@@ -69,6 +69,16 @@ class OrmibanPanelProvider extends PanelProvider
 
                         return $user !== null && $user->canViewSetebanInscricoes() && $user->role->isMinister();
                     }),
+                NavigationItem::make('SETEBAN — Site')
+                    ->url('/admin/seteban/site/midias')
+                    ->icon('heroicon-o-photo')
+                    ->sort(100)
+                    ->visible(function (): bool {
+                        /** @var User|null $user */
+                        $user = auth()->user();
+
+                        return $user !== null && $user->canManageSetebanSite() && $user->role->isMinister();
+                    }),
             ])
             // @phpstan-ignore argument.type
             ->livewireComponents([

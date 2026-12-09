@@ -41,6 +41,7 @@ class AdminPanelProvider extends PanelProvider
             ->navigationGroups([
                 'Secretaria',
                 'SETEBAN-GO',
+                'SETEBAN — Site',
                 'Estratégia',
                 'Portal',
                 'Sistema',

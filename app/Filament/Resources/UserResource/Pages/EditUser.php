@@ -41,7 +41,7 @@ class EditUser extends EditRecord
         /** @var User|null $actor */
         $actor = auth()->user();
         if ($actor === null || ! app(UserPolicy::class)->manageSetebanAccess($actor)) {
-            unset($data['can_access_seteban_inscricoes']);
+            unset($data['can_access_seteban_inscricoes'], $data['can_access_seteban_site']);
         }
 
         return $data;

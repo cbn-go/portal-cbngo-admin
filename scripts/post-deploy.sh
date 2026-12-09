@@ -9,6 +9,7 @@ cd "$APP_DIR"
 mkdir -p \
     resources/views \
     storage/app/public \
+    storage/app/public/seteban \
     storage/app/private \
     storage/framework/sessions \
     storage/framework/cache/data \

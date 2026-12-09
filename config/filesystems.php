@@ -61,6 +61,21 @@ return [
             'report' => false,
         ],
 
+        /*
+        | Disco dedicado às imagens gerenciadas no módulo "SETEBAN — Site".
+        | Por padrão grava em storage/app/public/seteban (servido em
+        | {APP_URL}/storage/seteban/...) e pode apontar para SETEBAN_MEDIA_ROOT
+        | e SETEBAN_MEDIA_URL em produção sem alterar código.
+        */
+        'seteban' => [
+            'driver' => 'local',
+            'root' => env('SETEBAN_MEDIA_ROOT') ?: storage_path('app/public/seteban'),
+            'url' => rtrim((string) (env('SETEBAN_MEDIA_URL') ?: env('APP_URL').'/storage/seteban'), '/'),
+            'visibility' => 'public',
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),
