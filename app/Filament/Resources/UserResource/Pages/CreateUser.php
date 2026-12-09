@@ -26,6 +26,7 @@ class CreateUser extends CreateRecord
         $actor = auth()->user();
         if ($actor === null || ! app(UserPolicy::class)->manageSetebanAccess($actor)) {
             $data['can_access_seteban_inscricoes'] = false;
+            $data['can_access_seteban_site'] = false;
         }
 
         return $data;

@@ -1,0 +1,154 @@
+<?php
+
+namespace Tests\Feature\Database;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use PDO;
+use PDOException;
+use Tests\TestCase;
+
+class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
+{
+    public function test_seteban_site_leitura_user_can_only_select_content_tables(): void
+    {
+        if (DB::getDriverName() !== 'mysql') {
+            $this->markTestSkipped('Validação de privilégios GRANT do usuário seteban_site_leitura requer driver MySQL.');
+        }
+
+        /** @var list<string> $contentTables */
+        $contentTables = config('seteban.content_tables', []);
+        $this->assertNotEmpty($contentTables);
+        $this->assertContains('seteban_conteudo_versao', $contentTables);
+        $this->assertContains('seteban_midias', $contentTables);
+
+        foreach ($contentTables as $table) {
+            $this->assertTrue(Schema::hasTable($table), "Tabela de conteúdo {$table} não existe.");
+        }
+
+        $host = (string) config('database.connections.mysql.host', '127.0.0.1');
+        $port = (string) config('database.connections.mysql.port', '3306');
+        $database = (string) config('database.connections.mysql.database');
+        $grantHost = $host === 'localhost' ? 'localhost' : '%';
+        $readUser = 'seteban_site_leitura';
+        $readPassword = bin2hex(random_bytes(16));
+
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9_]+$/', $database);
+
+        try {
+            DB::unprepared("DROP USER IF EXISTS '{$readUser}'@'{$grantHost}'");
+            DB::unprepared("CREATE USER '{$readUser}'@'{$grantHost}' IDENTIFIED BY '{$readPassword}'");
+            DB::unprepared("REVOKE ALL PRIVILEGES, GRANT OPTION FROM '{$readUser}'@'{$grantHost}'");
+
+            foreach ($contentTables as $table) {
+                $this->assertMatchesRegularExpression('/^seteban_[a-z0-9_]+$/', $table);
+                DB::unprepared("GRANT SELECT ON `{$database}`.`{$table}` TO '{$readUser}'@'{$grantHost}'");
+            }
+
+            DB::unprepared('FLUSH PRIVILEGES');
+        } catch (\Throwable $e) {
+            $this->markTestSkipped('Conexão MySQL atual não possui permissão para provisionar usuário de teste: '.$e->getMessage());
+        }
+
+        $midiaId = null;
+
+        try {
+            $midiaId = DB::table('seteban_midias')->insertGetId([
+                'titulo' => 'Teste Leitura MySQL',
+                'pasta' => 'geral',
+                'caminho' => 'midias/teste-leitura-1600.webp',
+                'caminho_original' => 'midias/teste-leitura.jpg',
+                'texto_alternativo' => 'Imagem de teste de leitura do site',
+                'largura' => 800,
+                'altura' => 600,
+                'mime_type' => 'image/webp',
+                'tamanho_bytes' => 12345,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $database);
+            $pdo = new PDO($dsn, $readUser, $readPassword, [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_EMULATE_PREPARES => false,
+            ]);
+
+            // 1. SELECT permitido em todas as tabelas de conteúdo
+            $versaoRow = $pdo->query('SELECT id, versao FROM seteban_conteudo_versao WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
+            $this->assertIsArray($versaoRow);
+            $this->assertGreaterThanOrEqual(1, (int) $versaoRow['versao']);
+
+            $midiaStmt = $pdo->prepare('SELECT id, caminho, texto_alternativo, largura, altura FROM seteban_midias WHERE id = :id');
+            $midiaStmt->execute(['id' => $midiaId]);
+            $midiaRow = $midiaStmt->fetch(PDO::FETCH_ASSOC);
+            $this->assertIsArray($midiaRow);
+            $this->assertSame('midias/teste-leitura-1600.webp', $midiaRow['caminho']);
+
+            // 2. INSERT, UPDATE e DELETE NEGADOS nas tabelas de conteúdo
+            $this->assertCommandDenied(
+                $pdo,
+                'INSERT INTO seteban_conteudo_versao (id, versao) VALUES (2, 1)',
+                'INSERT em seteban_conteudo_versao'
+            );
+            $this->assertCommandDenied(
+                $pdo,
+                'UPDATE seteban_conteudo_versao SET versao = 999 WHERE id = 1',
+                'UPDATE em seteban_conteudo_versao'
+            );
+            $this->assertCommandDenied(
+                $pdo,
+                'DELETE FROM seteban_conteudo_versao WHERE id = 1',
+                'DELETE em seteban_conteudo_versao'
+            );
+
+            $this->assertCommandDenied(
+                $pdo,
+                "INSERT INTO seteban_midias (pasta, caminho, texto_alternativo, largura, altura, mime_type, tamanho_bytes) VALUES ('geral', 'a.webp', 'alt', 400, 300, 'image/webp', 100)",
+                'INSERT em seteban_midias'
+            );
+            $this->assertCommandDenied(
+                $pdo,
+                "UPDATE seteban_midias SET titulo = 'Hack' WHERE id = {$midiaId}",
+                'UPDATE em seteban_midias'
+            );
+            $this->assertCommandDenied(
+                $pdo,
+                "DELETE FROM seteban_midias WHERE id = {$midiaId}",
+                'DELETE em seteban_midias'
+            );
+
+            // 3. Acesso NEGADO em seteban_inscricoes, logs internos e tabelas do painel
+            $this->assertCommandDenied($pdo, 'SELECT id FROM seteban_inscricoes LIMIT 1', 'SELECT em seteban_inscricoes');
+            $this->assertCommandDenied(
+                $pdo,
+                "INSERT INTO seteban_inscricoes (nome, email, whatsapp, whatsapp_digits, curso, unidade, lgpd_consentimento_em, origem) VALUES ('x', 'x@x.com', '62999999999', '62999999999', 'curso', 'sede', NOW(), 'site')",
+                'INSERT em seteban_inscricoes'
+            );
+            $this->assertCommandDenied($pdo, 'SELECT id FROM seteban_inscricao_access_logs LIMIT 1', 'SELECT em seteban_inscricao_access_logs');
+            $this->assertCommandDenied($pdo, 'SELECT id FROM seteban_conteudo_audit_logs LIMIT 1', 'SELECT em seteban_conteudo_audit_logs');
+            $this->assertCommandDenied($pdo, 'SELECT id FROM users LIMIT 1', 'SELECT em users');
+        } finally {
+            if ($midiaId !== null) {
+                DB::table('seteban_midias')->where('id', $midiaId)->delete();
+            }
+
+            DB::unprepared("DROP USER IF EXISTS '{$readUser}'@'{$grantHost}'");
+            DB::unprepared('FLUSH PRIVILEGES');
+        }
+    }
+
+    private function assertCommandDenied(PDO $pdo, string $sql, string $context): void
+    {
+        try {
+            $pdo->exec($sql);
+            $this->fail("Esperava acesso negado para {$context}, mas a instrução foi executada.");
+        } catch (PDOException $e) {
+            $driverCode = $e->errorInfo[1] ?? null;
+            $this->assertSame(
+                1142,
+                $driverCode,
+                "Esperava erro MySQL 1142 ({$context}), recebeu: {$e->getMessage()}"
+            );
+        }
+    }
+}

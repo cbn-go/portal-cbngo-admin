@@ -84,7 +84,7 @@ class UserResource extends Resource
                                 }
 
                                 return collect(UserRole::cases())
-                                    ->filter(fn (UserRole $role): bool => ! in_array($role, [UserRole::SUPER_ADMIN, UserRole::SETEBAN_SECRETARY], true))
+                                    ->filter(fn (UserRole $role): bool => ! in_array($role, [UserRole::SUPER_ADMIN, UserRole::SETEBAN_SECRETARY, UserRole::SETEBAN_SITE_EDITOR], true))
                                     ->mapWithKeys(fn (UserRole $role): array => [$role->value => $role->getLabel()])
                                     ->all();
                             })
@@ -145,6 +145,23 @@ class UserResource extends Resource
                                 return $currentUser !== null && app(UserPolicy::class)->manageSetebanAccess($currentUser);
                             })
                             ->helperText('Libera consulta somente leitura em /admin/seteban/inscricoes sem alterar o perfil principal (ex.: Ministro Ormiban).'),
+
+                        Forms\Components\Toggle::make('can_access_seteban_site')
+                            ->label('Acesso ao Editor do Site SETEBAN')
+                            ->default(false)
+                            ->visible(function (): bool {
+                                /** @var User|null $currentUser */
+                                $currentUser = auth()->user();
+
+                                return $currentUser !== null && app(UserPolicy::class)->manageSetebanAccess($currentUser);
+                            })
+                            ->dehydrated(function (): bool {
+                                /** @var User|null $currentUser */
+                                $currentUser = auth()->user();
+
+                                return $currentUser !== null && app(UserPolicy::class)->manageSetebanAccess($currentUser);
+                            })
+                            ->helperText('Libera o grupo "SETEBAN — Site" para edição de conteúdo do site sem alterar o perfil principal.'),
                     ])
                     ->columns(2),
             ]);
@@ -181,7 +198,13 @@ class UserResource extends Resource
                     ->sortable(),
 
                 Tables\Columns\IconColumn::make('can_access_seteban_inscricoes')
-                    ->label('SETEBAN')
+                    ->label('SETEBAN Inscrições')
+                    ->boolean()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                Tables\Columns\IconColumn::make('can_access_seteban_site')
+                    ->label('SETEBAN Site')
                     ->boolean()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),

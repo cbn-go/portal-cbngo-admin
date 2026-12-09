@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\UserRole;
+use App\Support\SetebanSitePermissions;
 use Database\Factories\UserFactory;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
@@ -26,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $password
  * @property UserRole $role
  * @property bool $can_access_seteban_inscricoes
+ * @property bool $can_access_seteban_site
  * @property int|null $church_id
  * @property bool $is_active
  * @property bool $must_set_password
@@ -50,6 +52,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
         'password',
         'role',
         'can_access_seteban_inscricoes',
+        'can_access_seteban_site',
         'church_id',
         'is_active',
         'must_set_password',
@@ -77,6 +80,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
             'password' => 'hashed',
             'role' => UserRole::class,
             'can_access_seteban_inscricoes' => 'boolean',
+            'can_access_seteban_site' => 'boolean',
             'church_id' => 'integer',
             'is_active' => 'boolean',
             'must_set_password' => 'boolean',
@@ -194,6 +198,18 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
             && ($this->role->canViewSetebanInscricoes() || (bool) $this->can_access_seteban_inscricoes);
     }
 
+    public function canManageSetebanSite(): bool
+    {
+        return $this->is_active
+            && ($this->role->canManageSetebanSite() || (bool) $this->can_access_seteban_site);
+    }
+
+    public function canSetebanSiteAction(string $resource, string $action): bool
+    {
+        return $this->canManageSetebanSite()
+            && SetebanSitePermissions::isValid($resource, $action);
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
         if (! $this->is_active) {
@@ -201,7 +217,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
         }
 
         return match ($panel->getId()) {
-            'admin' => $this->hasAdminPanelAccess() || $this->canViewSetebanInscricoes(),
+            'admin' => $this->hasAdminPanelAccess() || $this->canViewSetebanInscricoes() || $this->canManageSetebanSite(),
             'portal' => $this->role->hasPortalPanelAccess(),
             'ormiban' => $this->role->hasOrmibanPanelAccess(),
             'juban' => $this->role->hasJubanPanelAccess(),
@@ -212,6 +228,10 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
 
     public function getDefaultPanelUrl(): string
     {
+        if ($this->role->isSetebanSiteEditor()) {
+            return url('/admin/seteban/site/midias');
+        }
+
         if ($this->role->isSetebanSecretary()) {
             return url('/admin/seteban/inscricoes');
         }
@@ -244,7 +264,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
         }
 
         $panelId = match (true) {
-            $this->role->hasAdminPanelAccess() || $this->role->isSetebanSecretary() => 'admin',
+            $this->role->hasAdminPanelAccess() || $this->role->isSetebanSecretary() || $this->role->isSetebanSiteEditor() => 'admin',
             $this->role->isMinister() => 'ormiban',
             $this->role->isJubanTreasurer() || $this->role->isJubanPresident() => 'juban',
             $this->role->isFiscalCouncil() => 'conselho-fiscal',

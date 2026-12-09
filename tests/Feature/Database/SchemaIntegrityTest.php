@@ -26,6 +26,9 @@ class SchemaIntegrityTest extends TestCase
         $this->assertTrue(Schema::hasTable('municipality_indicators'));
         $this->assertTrue(Schema::hasTable('seteban_inscricoes'));
         $this->assertTrue(Schema::hasTable('seteban_inscricao_access_logs'));
+        $this->assertTrue(Schema::hasTable('seteban_conteudo_versao'));
+        $this->assertTrue(Schema::hasTable('seteban_conteudo_audit_logs'));
+        $this->assertTrue(Schema::hasTable('seteban_midias'));
     }
 
     public function test_churches_columns_and_indexes(): void
@@ -74,6 +77,7 @@ class SchemaIntegrityTest extends TestCase
             'password',
             'role',
             'can_access_seteban_inscricoes',
+            'can_access_seteban_site',
             'church_id',
             'is_active',
             'remember_token',
@@ -377,6 +381,51 @@ class SchemaIntegrityTest extends TestCase
         $this->assertTrue(Schema::hasIndex('seteban_inscricao_access_logs', ['user_id', 'accessed_at']));
         $this->assertForeignKeyOnDelete('seteban_inscricao_access_logs', 'inscricao_id', 'seteban_inscricoes', 'cascade');
         $this->assertForeignKeyOnDelete('seteban_inscricao_access_logs', 'user_id', 'users', 'cascade');
+    }
+
+    public function test_seteban_content_foundation_tables_and_foreign_keys(): void
+    {
+        $this->assertTrue(Schema::hasColumns('seteban_conteudo_versao', [
+            'id',
+            'versao',
+            'ultimo_recurso',
+            'updated_by',
+            'created_at',
+            'updated_at',
+        ]));
+        $this->assertForeignKeyOnDelete('seteban_conteudo_versao', 'updated_by', 'users', 'set null');
+
+        $this->assertTrue(Schema::hasColumns('seteban_conteudo_audit_logs', [
+            'id',
+            'recurso',
+            'registro_id',
+            'acao',
+            'user_id',
+            'valores_anteriores',
+            'valores_novos',
+            'ip',
+            'user_agent',
+            'created_at',
+        ]));
+        $this->assertFalse(Schema::hasColumn('seteban_conteudo_audit_logs', 'updated_at'));
+        $this->assertForeignKeyOnDelete('seteban_conteudo_audit_logs', 'user_id', 'users', 'set null');
+
+        $this->assertTrue(Schema::hasColumns('seteban_midias', [
+            'id',
+            'titulo',
+            'pasta',
+            'caminho',
+            'caminho_original',
+            'texto_alternativo',
+            'largura',
+            'altura',
+            'mime_type',
+            'tamanho_bytes',
+            'updated_by',
+            'created_at',
+            'updated_at',
+        ]));
+        $this->assertForeignKeyOnDelete('seteban_midias', 'updated_by', 'users', 'set null');
     }
 
     private function assertForeignKeyOnDelete(string $table, string $column, string $references, string $onDelete): void

@@ -189,3 +189,60 @@ As pré-inscrições contêm dados pessoais de candidatos (nome, e-mail, WhatsAp
 - **Prazo de retenção acordado:** **12 meses** a partir da data da pré-inscrição (`created_at`), cobrindo dois ciclos semestrais de matrícula. O valor é mantido em `config/seteban.php` (`lgpd.retention_months = 12`).
 - **Exclusão / anonimização automatizada:** fora do escopo da v1; será implementada em uma próxima versão com comando agendado respeitando `config('seteban.lgpd.retention_months')`.
 
+---
+
+## Fundação do Conteúdo do Site (`SETEBAN — Site`, #145)
+
+Além do módulo de pré-inscrições (`SETEBAN-GO`), o painel hospeda o módulo editorial **`SETEBAN — Site`**, base para os cadastros de unidades, horários, cursos, valores, contato e blog consumidos pelo site público (`cbn-go/site-seteban-go`).
+
+### Convenção das tabelas `seteban_*` de conteúdo
+- Todas as tabelas de conteúdo usam o prefixo `seteban_*` e possuem `created_at`, `updated_at` e `updated_by` (FK `users.id` com `ON DELETE SET NULL`).
+- Todos os models de conteúdo utilizam a trait `App\Models\Concerns\TracksSetebanContent`, que automaticamente:
+  1. Preenche `updated_by` com o usuário autenticado;
+  2. Grava log imutável em `seteban_conteudo_audit_logs` (`recurso`, `registro_id`, `acao`, `user_id`, `valores_anteriores`, `valores_novos`, `ip`, `user_agent`, `created_at`);
+  3. Incrementa atomicamente `seteban_conteudo_versao.versao` (linha singleton `id = 1`) para que o site público invalide seu cache consultando apenas `SELECT versao, updated_at FROM seteban_conteudo_versao WHERE id = 1`.
+
+### Controle de acesso (`Editor do site SETEBAN`)
+- **Perfil dedicado:** `UserRole::SETEBAN_SITE_EDITOR` (`seteban_site_editor`, rótulo **"Editor do site SETEBAN"**), isolado no `/admin` para as rotas `/admin/seteban/site/*`.
+- **Separação de papéis:** a `Secretaria SETEBAN` (`seteban_secretary`) **não** recebe acesso ao conteúdo do site automaticamente, e o `Editor do site SETEBAN` **não** recebe acesso às pré-inscrições (`seteban_inscricoes`).
+- **Acúmulo explícito (opcional):** somente `Super Administrador` pode atribuir o perfil `Editor do site SETEBAN` ou habilitar a capacidade adicional `users.can_access_seteban_site` em `/admin/users`.
+- **Permissões granulares por recurso:** registradas em `App\Support\SetebanSitePermissions` como Gates `seteban_site.<recurso>.<acao>` (`view`, `create`, `update`, `delete`) e aplicadas via `App\Policies\SetebanSiteResourcePolicy`.
+
+### Disco de imagens dedicado (`seteban`)
+- Configurado em `config/filesystems.php` com visibilidade pública e URL estável:
+  - Padrão: `storage/app/public/seteban` → `{APP_URL}/storage/seteban/...` (ex.: `https://painel.cbngo.org.br/storage/seteban/...`).
+  - Sobrescrita opcional em produção via `.env`: `SETEBAN_MEDIA_ROOT` e `SETEBAN_MEDIA_URL`.
+- Regras aplicadas por `App\Services\Seteban\SetebanImageService` e `App\Filament\Support\SetebanImageField`:
+  - Formatos permitidos: **JPG, PNG e WebP** (validados por MIME e decodificação real GD);
+  - Tamanho máximo: **5 MB** (`5120 KB`);
+  - Dimensões mínimas: **400 × 300 px**;
+  - **Texto alternativo obrigatório** (mínimo 5, máximo 255 caracteres);
+  - Geração automática de versão redimensionada em WebP com lado máximo de **1600 px** sem ampliar imagens menores (`scaleDown`), persistindo `largura` e `altura` finais em `seteban_midias`.
+
+### Usuário MySQL `seteban_site_leitura` (somente `SELECT` no conteúdo)
+
+O site público utiliza um usuário MySQL **separado** de `seteban_site` (`INSERT`-only em inscrições), com `SELECT` restrito exclusivamente às tabelas listadas em `config('seteban.content_tables')`:
+
+```sql
+CREATE USER IF NOT EXISTS 'seteban_site_leitura'@'localhost' IDENTIFIED BY '<SENHA_FORTE>';
+ALTER USER 'seteban_site_leitura'@'localhost' IDENTIFIED BY '<SENHA_FORTE>';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'seteban_site_leitura'@'localhost';
+GRANT SELECT ON `<DB_DATABASE>`.`seteban_conteudo_versao` TO 'seteban_site_leitura'@'localhost';
+GRANT SELECT ON `<DB_DATABASE>`.`seteban_midias` TO 'seteban_site_leitura'@'localhost';
+FLUSH PRIVILEGES;
+SHOW GRANTS FOR 'seteban_site_leitura'@'localhost';
+```
+
+Script idempotente de provisionamento e verificação (`--verify`):
+
+```bash
+SETEBAN_READ_DB_PASSWORD='SENHA_FORTE_GERADA' \
+SETEBAN_READ_DB_USER='seteban_site_leitura' \
+SETEBAN_READ_DB_HOST='localhost' \
+bash scripts/provision-seteban-site-leitura-user.sh --verify
+```
+
+- **Produção (Hostinger):** crie `u579305537_seteban_leitura` no banco `u579305537_cbngo` concedendo exclusivamente `SELECT` nas tabelas de `config('seteban.content_tables')` — **nunca** conceda acesso a `seteban_inscricoes`, `seteban_inscricao_access_logs`, `seteban_conteudo_audit_logs` nem às demais tabelas do painel.
+- **Verificação automatizada (CI):** [`tests/Feature/Database/SetebanSiteLeituraMysqlPrivilegesTest.php`](../tests/Feature/Database/SetebanSiteLeituraMysqlPrivilegesTest.php) valida os `GRANT`s contra MySQL 8.0 no job `tests-mysql`.
+
+
