@@ -55,6 +55,7 @@ return [
         'seteban_cursos',
         'seteban_curso_unidade',
         'seteban_disciplinas',
+        'seteban_valores',
     ],
 
     /*

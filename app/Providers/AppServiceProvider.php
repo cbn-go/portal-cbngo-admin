@@ -20,6 +20,7 @@ use App\Models\SetebanHorario;
 use App\Models\SetebanInscricao;
 use App\Models\SetebanMidia;
 use App\Models\SetebanUnidade;
+use App\Models\SetebanValor;
 use App\Models\SocialProject;
 use App\Models\User;
 use App\Policies\ArticlePolicy;
@@ -40,6 +41,7 @@ use App\Policies\SetebanHorarioPolicy;
 use App\Policies\SetebanInscricaoPolicy;
 use App\Policies\SetebanMidiaPolicy;
 use App\Policies\SetebanUnidadePolicy;
+use App\Policies\SetebanValorPolicy;
 use App\Policies\SocialProjectPolicy;
 use App\Policies\UserPolicy;
 use App\Services\Ormiban\MinisterDemographics;
@@ -93,6 +95,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(SetebanInscricao::class, SetebanInscricaoPolicy::class);
         Gate::policy(SetebanMidia::class, SetebanMidiaPolicy::class);
         Gate::policy(SetebanUnidade::class, SetebanUnidadePolicy::class);
+        Gate::policy(SetebanValor::class, SetebanValorPolicy::class);
         Gate::policy(SocialProject::class, SocialProjectPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
 

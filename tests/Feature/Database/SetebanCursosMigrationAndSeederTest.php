@@ -18,6 +18,10 @@ class SetebanCursosMigrationAndSeederTest extends TestCase
 
     private const MIGRATION_DISCIPLINAS = 'migrations/2026_12_09_180100_create_seteban_disciplinas_table.php';
 
+    private const CHILD_CURSO_FLAG = 'migrations/2026_12_09_190000_add_exibir_valores_site_to_seteban_cursos_table.php';
+
+    private const CHILD_VALORES = 'migrations/2026_12_09_190100_create_seteban_valores_table.php';
+
     public function test_migrations_create_tables_columns_indexes_and_roll_back_cleanly(): void
     {
         $this->assertTrue(Schema::hasTable('seteban_cursos'));
@@ -62,10 +66,22 @@ class SetebanCursosMigrationAndSeederTest extends TestCase
         ]));
         $this->assertTrue(Schema::hasIndex('seteban_disciplinas', ['curso_id', 'semestre', 'ordem']));
 
+        $valoresDown = false;
+        $flagDown = false;
         $disciplinasDown = false;
         $cursosDown = false;
 
         try {
+            if (Schema::hasTable('seteban_valores')) {
+                $this->runMigrationMethod(self::CHILD_VALORES, 'down');
+                $valoresDown = true;
+            }
+
+            if (Schema::hasColumn('seteban_cursos', 'exibir_valores_site')) {
+                $this->runMigrationMethod(self::CHILD_CURSO_FLAG, 'down');
+                $flagDown = true;
+            }
+
             $this->runMigrationMethod(self::MIGRATION_DISCIPLINAS, 'down');
             $disciplinasDown = true;
             $this->assertFalse(Schema::hasTable('seteban_disciplinas'));
@@ -83,12 +99,28 @@ class SetebanCursosMigrationAndSeederTest extends TestCase
             $this->runMigrationMethod(self::MIGRATION_DISCIPLINAS, 'up');
             $disciplinasDown = false;
             $this->assertTrue(Schema::hasTable('seteban_disciplinas'));
+
+            if ($flagDown) {
+                $this->runMigrationMethod(self::CHILD_CURSO_FLAG, 'up');
+                $flagDown = false;
+            }
+
+            if ($valoresDown) {
+                $this->runMigrationMethod(self::CHILD_VALORES, 'up');
+                $valoresDown = false;
+            }
         } finally {
             if ($cursosDown) {
                 $this->runMigrationMethod(self::MIGRATION_CURSOS, 'up');
             }
             if ($disciplinasDown) {
                 $this->runMigrationMethod(self::MIGRATION_DISCIPLINAS, 'up');
+            }
+            if ($flagDown) {
+                $this->runMigrationMethod(self::CHILD_CURSO_FLAG, 'up');
+            }
+            if ($valoresDown) {
+                $this->runMigrationMethod(self::CHILD_VALORES, 'up');
             }
         }
     }

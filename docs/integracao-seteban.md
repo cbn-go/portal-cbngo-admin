@@ -234,6 +234,7 @@ GRANT SELECT ON `<DB_DATABASE>`.`seteban_horarios` TO 'seteban_site_leitura'@'lo
 GRANT SELECT ON `<DB_DATABASE>`.`seteban_cursos` TO 'seteban_site_leitura'@'localhost';
 GRANT SELECT ON `<DB_DATABASE>`.`seteban_curso_unidade` TO 'seteban_site_leitura'@'localhost';
 GRANT SELECT ON `<DB_DATABASE>`.`seteban_disciplinas` TO 'seteban_site_leitura'@'localhost';
+GRANT SELECT ON `<DB_DATABASE>`.`seteban_valores` TO 'seteban_site_leitura'@'localhost';
 FLUSH PRIVILEGES;
 SHOW GRANTS FOR 'seteban_site_leitura'@'localhost';
 ```
@@ -269,5 +270,11 @@ bash scripts/provision-seteban-site-leitura-user.sh --verify
 - **Carga horária:** `SetebanCurso::cargaHorariaCalculada()` soma as disciplinas como apoio no formulário, preservando `carga_horaria_total` manual independente.
 - **Importação CSV com prévia (`SetebanGradeCsvImporter`):** compatível com `content/cursos/modelo-grade-coordenacao.csv` (UTF-8 com/sem BOM, `;` ou `,`, e bloco opcional `campo;valor`), exibindo prévia e erros por linha antes de gravar.
 - **Seeder idempotente:** `Database\Seeders\SetebanCursoSeeder` reproduz o curso `bacharel-livre-em-teologia`, seu vínculo com as 5 unidades e as 37 entradas da grade de `cursos.json`.
+
+### Valores e Condições de Pagamento (`seteban_valores`, #149)
+- **Migrations:** `2026_12_09_190000_add_exibir_valores_site_to_seteban_cursos_table.php` e `2026_12_09_190100_create_seteban_valores_table.php`.
+- **Valores em centavos:** `valor_centavos` (`BIGINT UNSIGNED`, `>= 0`), entrada em reais no formulário (`SetebanValorResource`) com recusa de negativos em dupla camada.
+- **Vigência e precedência:** `SetebanCurso::valoresVigentesParaSite(?int $unidadeId, ?CarbonInterface $data)` exibe apenas valores vigentes na data e substitui o valor geral (`unidade_id IS NULL`) pelo específico da unidade quando possuem a mesma descrição.
+- **Interruptor por curso:** `seteban_cursos.exibir_valores_site` (padrão `false`); quando desligado, o site continua exibindo `"Consulte a secretaria"` (`SetebanValor::MENSAGEM_CONSULTE_SECRETARIA`).
 
 

@@ -21,6 +21,8 @@ class SetebanUnidadesMigrationAndSeederTest extends TestCase
 
     private const CHILD_DISCIPLINAS_MIGRATION_FILE = 'migrations/2026_12_09_180100_create_seteban_disciplinas_table.php';
 
+    private const CHILD_VALORES_MIGRATION_FILE = 'migrations/2026_12_09_190100_create_seteban_valores_table.php';
+
     public function test_migration_creates_table_columns_indexes_and_rolls_back_cleanly(): void
     {
         $this->assertTrue(Schema::hasTable('seteban_unidades'));
@@ -57,12 +59,18 @@ class SetebanUnidadesMigrationAndSeederTest extends TestCase
         $this->assertTrue(Schema::hasIndex('seteban_unidades', ['ordem']));
         $this->assertTrue(Schema::hasIndex('seteban_unidades', ['ativa', 'ordem']));
 
+        $valoresRolledBack = false;
         $disciplinasRolledBack = false;
         $cursosRolledBack = false;
         $horariosRolledBack = false;
         $unidadesRolledBack = false;
 
         try {
+            if (Schema::hasTable('seteban_valores')) {
+                $this->runMigrationMethod('down', self::CHILD_VALORES_MIGRATION_FILE);
+                $valoresRolledBack = true;
+            }
+
             if (Schema::hasTable('seteban_disciplinas')) {
                 $this->runMigrationMethod('down', self::CHILD_DISCIPLINAS_MIGRATION_FILE);
                 $disciplinasRolledBack = true;
@@ -100,6 +108,11 @@ class SetebanUnidadesMigrationAndSeederTest extends TestCase
                 $this->runMigrationMethod('up', self::CHILD_DISCIPLINAS_MIGRATION_FILE);
                 $disciplinasRolledBack = false;
             }
+
+            if ($valoresRolledBack) {
+                $this->runMigrationMethod('up', self::CHILD_VALORES_MIGRATION_FILE);
+                $valoresRolledBack = false;
+            }
         } finally {
             if ($unidadesRolledBack) {
                 $this->runMigrationMethod('up');
@@ -115,6 +128,10 @@ class SetebanUnidadesMigrationAndSeederTest extends TestCase
 
             if ($disciplinasRolledBack) {
                 $this->runMigrationMethod('up', self::CHILD_DISCIPLINAS_MIGRATION_FILE);
+            }
+
+            if ($valoresRolledBack) {
+                $this->runMigrationMethod('up', self::CHILD_VALORES_MIGRATION_FILE);
             }
         }
     }

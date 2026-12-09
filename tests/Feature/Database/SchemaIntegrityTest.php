@@ -34,6 +34,7 @@ class SchemaIntegrityTest extends TestCase
         $this->assertTrue(Schema::hasTable('seteban_cursos'));
         $this->assertTrue(Schema::hasTable('seteban_curso_unidade'));
         $this->assertTrue(Schema::hasTable('seteban_disciplinas'));
+        $this->assertTrue(Schema::hasTable('seteban_valores'));
     }
 
     public function test_churches_columns_and_indexes(): void
@@ -492,6 +493,7 @@ class SchemaIntegrityTest extends TestCase
             'inclui_projeto_final',
             'ordem',
             'ativo',
+            'exibir_valores_site',
             'updated_by',
             'created_at',
             'updated_at',
@@ -517,6 +519,25 @@ class SchemaIntegrityTest extends TestCase
         ]));
         $this->assertForeignKeyOnDelete('seteban_disciplinas', 'curso_id', 'seteban_cursos', 'cascade');
         $this->assertForeignKeyOnDelete('seteban_disciplinas', 'updated_by', 'users', 'set null');
+
+        $this->assertTrue(Schema::hasColumns('seteban_valores', [
+            'id',
+            'curso_id',
+            'unidade_id',
+            'descricao',
+            'valor_centavos',
+            'parcelas',
+            'observacao',
+            'vigencia_inicio',
+            'vigencia_fim',
+            'ordem',
+            'updated_by',
+            'created_at',
+            'updated_at',
+        ]));
+        $this->assertForeignKeyOnDelete('seteban_valores', 'curso_id', 'seteban_cursos', 'cascade');
+        $this->assertForeignKeyOnDelete('seteban_valores', 'unidade_id', 'seteban_unidades', 'cascade');
+        $this->assertForeignKeyOnDelete('seteban_valores', 'updated_by', 'users', 'set null');
     }
 
     private function assertForeignKeyOnDelete(string $table, string $column, string $references, string $onDelete): void
