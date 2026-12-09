@@ -168,6 +168,12 @@ class SetebanCursoResource extends Resource
                             ->default(true)
                             ->inline(false)
                             ->helperText('Ao desativar, o curso sai do site e do formulário de matrícula, mas continua aparecendo nas pré-inscrições antigas.'),
+
+                        Forms\Components\Toggle::make('exibir_valores_site')
+                            ->label('Exibir valores no site')
+                            ->default(false)
+                            ->inline(false)
+                            ->helperText('Quando desligado, o site público continua exibindo "Consulte a secretaria" mesmo com valores cadastrados.'),
                     ])
                     ->columns(2),
             ]);
@@ -210,6 +216,11 @@ class SetebanCursoResource extends Resource
                 Tables\Columns\ToggleColumn::make('ativo')
                     ->label('Ativo')
                     ->sortable(),
+
+                Tables\Columns\ToggleColumn::make('exibir_valores_site')
+                    ->label('Exibir valores')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 Tables\Columns\TextColumn::make('updated_at')
                     ->label('Atualizado em')

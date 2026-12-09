@@ -30,6 +30,7 @@ class SetebanCursoFactory extends Factory
             'inclui_projeto_final' => true,
             'ordem' => 0,
             'ativo' => true,
+            'exibir_valores_site' => false,
             'updated_by' => null,
         ];
     }

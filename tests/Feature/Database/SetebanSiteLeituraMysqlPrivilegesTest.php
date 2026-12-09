@@ -26,6 +26,7 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
         $this->assertContains('seteban_cursos', $contentTables);
         $this->assertContains('seteban_curso_unidade', $contentTables);
         $this->assertContains('seteban_disciplinas', $contentTables);
+        $this->assertContains('seteban_valores', $contentTables);
 
         foreach ($contentTables as $table) {
             $this->assertTrue(Schema::hasTable($table), "Tabela de conteúdo {$table} não existe.");
@@ -60,6 +61,7 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
         $horarioId = null;
         $cursoId = null;
         $disciplinaId = null;
+        $valorId = null;
 
         try {
             $midiaId = DB::table('seteban_midias')->insertGetId([
@@ -129,6 +131,18 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
                 'updated_at' => now(),
             ]);
 
+            $valorId = DB::table('seteban_valores')->insertGetId([
+                'curso_id' => $cursoId,
+                'unidade_id' => $unidadeId,
+                'descricao' => 'Mensalidade Teste',
+                'valor_centavos' => 15000,
+                'parcelas' => 12,
+                'vigencia_inicio' => '2026-01-01',
+                'ordem' => 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
             $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $database);
             $pdo = new PDO($dsn, $readUser, $readPassword, [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -175,6 +189,12 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
             $discRow = $discStmt->fetch(PDO::FETCH_ASSOC);
             $this->assertIsArray($discRow);
             $this->assertSame(40, (int) $discRow['carga_horaria']);
+
+            $valorStmt = $pdo->prepare('SELECT id, descricao, valor_centavos FROM seteban_valores WHERE id = :id');
+            $valorStmt->execute(['id' => $valorId]);
+            $valorRow = $valorStmt->fetch(PDO::FETCH_ASSOC);
+            $this->assertIsArray($valorRow);
+            $this->assertSame(15000, (int) $valorRow['valor_centavos']);
 
             // 2. INSERT, UPDATE e DELETE NEGADOS nas tabelas de conteúdo
             $this->assertCommandDenied(
@@ -256,6 +276,16 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
                 "UPDATE seteban_disciplinas SET nome = 'Hack' WHERE id = {$disciplinaId}",
                 'UPDATE em seteban_disciplinas'
             );
+            $this->assertCommandDenied(
+                $pdo,
+                "UPDATE seteban_valores SET valor_centavos = 1 WHERE id = {$valorId}",
+                'UPDATE em seteban_valores'
+            );
+            $this->assertCommandDenied(
+                $pdo,
+                "DELETE FROM seteban_valores WHERE id = {$valorId}",
+                'DELETE em seteban_valores'
+            );
 
             // 3. Acesso NEGADO em seteban_inscricoes, logs internos e tabelas do painel
             $this->assertCommandDenied($pdo, 'SELECT id FROM seteban_inscricoes LIMIT 1', 'SELECT em seteban_inscricoes');
@@ -268,6 +298,10 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
             $this->assertCommandDenied($pdo, 'SELECT id FROM seteban_conteudo_audit_logs LIMIT 1', 'SELECT em seteban_conteudo_audit_logs');
             $this->assertCommandDenied($pdo, 'SELECT id FROM users LIMIT 1', 'SELECT em users');
         } finally {
+            if ($valorId !== null) {
+                DB::table('seteban_valores')->where('id', $valorId)->delete();
+            }
+
             if ($disciplinaId !== null) {
                 DB::table('seteban_disciplinas')->where('id', $disciplinaId)->delete();
             }
