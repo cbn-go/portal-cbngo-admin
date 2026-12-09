@@ -94,14 +94,25 @@ class SetebanInscricao extends Model
     }
 
     /**
+     * Retorna todos os cursos (ativos e inativos) para preservar rótulos de inscrições antigas,
+     * com fallback em `config('seteban.cursos')` quando a tabela ainda estiver vazia.
+     *
      * @return array<string, string>
      */
     public static function cursoOptions(): array
     {
-        /** @var array<string, string> $cursos */
-        $cursos = config('seteban.cursos', []);
+        /** @var array<string, string> $fallback */
+        $fallback = config('seteban.cursos', []);
 
-        return $cursos;
+        if (Schema::hasTable('seteban_cursos')) {
+            $fromDb = SetebanCurso::opcoesTodos();
+
+            if ($fromDb !== []) {
+                return $fromDb + $fallback;
+            }
+        }
+
+        return $fallback;
     }
 
     public static function unidadeLabel(string $slug): string

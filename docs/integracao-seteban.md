@@ -231,6 +231,9 @@ GRANT SELECT ON `<DB_DATABASE>`.`seteban_conteudo_versao` TO 'seteban_site_leitu
 GRANT SELECT ON `<DB_DATABASE>`.`seteban_midias` TO 'seteban_site_leitura'@'localhost';
 GRANT SELECT ON `<DB_DATABASE>`.`seteban_unidades` TO 'seteban_site_leitura'@'localhost';
 GRANT SELECT ON `<DB_DATABASE>`.`seteban_horarios` TO 'seteban_site_leitura'@'localhost';
+GRANT SELECT ON `<DB_DATABASE>`.`seteban_cursos` TO 'seteban_site_leitura'@'localhost';
+GRANT SELECT ON `<DB_DATABASE>`.`seteban_curso_unidade` TO 'seteban_site_leitura'@'localhost';
+GRANT SELECT ON `<DB_DATABASE>`.`seteban_disciplinas` TO 'seteban_site_leitura'@'localhost';
 FLUSH PRIVILEGES;
 SHOW GRANTS FOR 'seteban_site_leitura'@'localhost';
 ```
@@ -259,5 +262,12 @@ bash scripts/provision-seteban-site-leitura-user.sh --verify
 - **Regras de integridade (`SetebanHorarioValidator`):** `hora_fim > hora_inicio` e proibição de sobreposição para o mesmo dia da semana e mesmo `tipo` dentro da unidade (horários de tipos distintos, como `aula` e `atendimento` na Sede, podem coexistir).
 - **Fallback sem horário:** unidades sem registros em `seteban_horarios` (ex.: Anápolis e Rio Verde) devem exibir no site `"Horário a confirmar com a secretaria"` (`SetebanHorario::MENSAGEM_SEM_HORARIO` / `SetebanUnidade::resumoHorarios()`).
 - **Seeder idempotente:** `Database\Seeders\SetebanHorarioSeeder` reproduz os 7 horários atuais de `unidades.json` sem sobrescrever edições manuais.
+
+### Cursos e Disciplinas (`seteban_cursos`, `seteban_curso_unidade`, `seteban_disciplinas`, #148)
+- **Migrations:** `2026_12_09_180000_create_seteban_cursos_table.php` e `2026_12_09_180100_create_seteban_disciplinas_table.php`.
+- **`slug` imutável e curso inativo:** `SetebanCurso` impede alteração de `slug` após criação; `ativo = false` remove o curso de `SetebanCurso::ativos()` / `opcoesAtivos()` (site e matrícula) preservando o rótulo em `SetebanInscricao::cursoOptions()` para inscrições antigas.
+- **Carga horária:** `SetebanCurso::cargaHorariaCalculada()` soma as disciplinas como apoio no formulário, preservando `carga_horaria_total` manual independente.
+- **Importação CSV com prévia (`SetebanGradeCsvImporter`):** compatível com `content/cursos/modelo-grade-coordenacao.csv` (UTF-8 com/sem BOM, `;` ou `,`, e bloco opcional `campo;valor`), exibindo prévia e erros por linha antes de gravar.
+- **Seeder idempotente:** `Database\Seeders\SetebanCursoSeeder` reproduz o curso `bacharel-livre-em-teologia`, seu vínculo com as 5 unidades e as 37 entradas da grade de `cursos.json`.
 
 

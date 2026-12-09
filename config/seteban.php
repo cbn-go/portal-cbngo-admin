@@ -52,6 +52,9 @@ return [
         'seteban_midias',
         'seteban_unidades',
         'seteban_horarios',
+        'seteban_cursos',
+        'seteban_curso_unidade',
+        'seteban_disciplinas',
     ],
 
     /*
