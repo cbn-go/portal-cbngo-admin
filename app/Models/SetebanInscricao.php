@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Pré-inscrição gravada pelo site do SETEBAN-GO (somente leitura no painel na v1).
@@ -71,14 +72,25 @@ class SetebanInscricao extends Model
     }
 
     /**
+     * Retorna todas as unidades (ativas e inativas) para preservar rótulos de inscrições antigas,
+     * com fallback em `config('seteban.unidades')` quando a tabela ainda estiver vazia.
+     *
      * @return array<string, string>
      */
     public static function unidadeOptions(): array
     {
-        /** @var array<string, string> $unidades */
-        $unidades = config('seteban.unidades', []);
+        /** @var array<string, string> $fallback */
+        $fallback = config('seteban.unidades', []);
 
-        return $unidades;
+        if (Schema::hasTable('seteban_unidades')) {
+            $fromDb = SetebanUnidade::opcoesTodas();
+
+            if ($fromDb !== []) {
+                return $fromDb + $fallback;
+            }
+        }
+
+        return $fallback;
     }
 
     /**

@@ -50,6 +50,7 @@ return [
     'content_tables' => [
         'seteban_conteudo_versao',
         'seteban_midias',
+        'seteban_unidades',
     ],
 
     /*

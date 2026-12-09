@@ -30,6 +30,7 @@ ENV_FILE="$APP_DIR/.env"
 CONTENT_TABLES=(
     "seteban_conteudo_versao"
     "seteban_midias"
+    "seteban_unidades"
 )
 
 env_get() {
@@ -162,6 +163,12 @@ EOF
         exit 1
     fi
     echo "  [OK] INSERT negado em seteban_midias."
+
+    if mysql --defaults-extra-file="$READ_CNF" -e "INSERT INTO seteban_unidades (slug, nome, tipo, logradouro, cidade, uf, ordem, ativa) VALUES ('smoke', 'Smoke', 'extensao', 'Rua 1', 'Goiânia', 'GO', 99, 1);" >/dev/null 2>&1; then
+        echo "  [FALHA] INSERT em seteban_unidades deveria ter sido negado!" >&2
+        exit 1
+    fi
+    echo "  [OK] INSERT negado em seteban_unidades."
 
     for denied_table in seteban_inscricoes seteban_inscricao_access_logs seteban_conteudo_audit_logs users; do
         if mysql --defaults-extra-file="$READ_CNF" -e "SELECT 1 FROM \`${denied_table}\` LIMIT 1;" >/dev/null 2>&1; then
