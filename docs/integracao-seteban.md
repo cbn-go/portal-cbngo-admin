@@ -229,6 +229,7 @@ ALTER USER 'seteban_site_leitura'@'localhost' IDENTIFIED BY '<SENHA_FORTE>';
 REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'seteban_site_leitura'@'localhost';
 GRANT SELECT ON `<DB_DATABASE>`.`seteban_conteudo_versao` TO 'seteban_site_leitura'@'localhost';
 GRANT SELECT ON `<DB_DATABASE>`.`seteban_midias` TO 'seteban_site_leitura'@'localhost';
+GRANT SELECT ON `<DB_DATABASE>`.`seteban_unidades` TO 'seteban_site_leitura'@'localhost';
 FLUSH PRIVILEGES;
 SHOW GRANTS FOR 'seteban_site_leitura'@'localhost';
 ```
@@ -244,5 +245,11 @@ bash scripts/provision-seteban-site-leitura-user.sh --verify
 
 - **Produção (Hostinger):** crie `u579305537_seteban_leitura` no banco `u579305537_cbngo` concedendo exclusivamente `SELECT` nas tabelas de `config('seteban.content_tables')` — **nunca** conceda acesso a `seteban_inscricoes`, `seteban_inscricao_access_logs`, `seteban_conteudo_audit_logs` nem às demais tabelas do painel.
 - **Verificação automatizada (CI):** [`tests/Feature/Database/SetebanSiteLeituraMysqlPrivilegesTest.php`](../tests/Feature/Database/SetebanSiteLeituraMysqlPrivilegesTest.php) valida os `GRANT`s contra MySQL 8.0 no job `tests-mysql`.
+
+### Cadastro de Unidades (`seteban_unidades`, #146)
+- **Migration:** `database/migrations/2026_12_09_160000_create_seteban_unidades_table.php`
+- **Seeder idempotente:** `Database\Seeders\SetebanUnidadeSeeder` (reproduz as 5 unidades atuais de `unidades.json` com os slugs `sede`, `renovo`, `filadelfia`, `anapolis` e `rio-verde`, sem sobrescrever edições futuras).
+- **`slug` imutável:** garantido na interface Filament (`/admin/seteban/site/unidades`), na página de edição e no model `SetebanUnidade`.
+- **Unidades inativas:** `ativa = false` remove a unidade de `SetebanUnidade::ativas()` / `opcoesAtivas()` (site e formulário de matrícula), preservando o nome legível em `SetebanInscricao::unidadeOptions()` / `unidadeLabel()` para pré-inscrições antigas.
 
 

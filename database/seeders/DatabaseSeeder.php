@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             StatuteSeeder::class,
             InstitutionalSettingSeeder::class,
             BoardTerm20262029Seeder::class,
+            SetebanUnidadeSeeder::class,
         ]);
 
         if (app()->environment('local', 'testing')) {

@@ -21,6 +21,7 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
         $this->assertNotEmpty($contentTables);
         $this->assertContains('seteban_conteudo_versao', $contentTables);
         $this->assertContains('seteban_midias', $contentTables);
+        $this->assertContains('seteban_unidades', $contentTables);
 
         foreach ($contentTables as $table) {
             $this->assertTrue(Schema::hasTable($table), "Tabela de conteúdo {$table} não existe.");
@@ -51,6 +52,7 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
         }
 
         $midiaId = null;
+        $unidadeId = null;
 
         try {
             $midiaId = DB::table('seteban_midias')->insertGetId([
@@ -63,6 +65,20 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
                 'altura' => 600,
                 'mime_type' => 'image/webp',
                 'tamanho_bytes' => 12345,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $unidadeSlug = 'priv-test-'.bin2hex(random_bytes(4));
+            $unidadeId = DB::table('seteban_unidades')->insertGetId([
+                'slug' => $unidadeSlug,
+                'nome' => 'Unidade Teste Privilégio',
+                'tipo' => 'extensao',
+                'logradouro' => 'Rua Teste, nº 10',
+                'cidade' => 'Goiânia',
+                'uf' => 'GO',
+                'ordem' => 99,
+                'ativa' => true,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -83,6 +99,12 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
             $midiaRow = $midiaStmt->fetch(PDO::FETCH_ASSOC);
             $this->assertIsArray($midiaRow);
             $this->assertSame('midias/teste-leitura-1600.webp', $midiaRow['caminho']);
+
+            $unidadeStmt = $pdo->prepare('SELECT id, slug, nome, ativa FROM seteban_unidades WHERE id = :id');
+            $unidadeStmt->execute(['id' => $unidadeId]);
+            $unidadeRow = $unidadeStmt->fetch(PDO::FETCH_ASSOC);
+            $this->assertIsArray($unidadeRow);
+            $this->assertSame($unidadeSlug, $unidadeRow['slug']);
 
             // 2. INSERT, UPDATE e DELETE NEGADOS nas tabelas de conteúdo
             $this->assertCommandDenied(
@@ -117,6 +139,22 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
                 'DELETE em seteban_midias'
             );
 
+            $this->assertCommandDenied(
+                $pdo,
+                "INSERT INTO seteban_unidades (slug, nome, tipo, logradouro, cidade, uf, ordem, ativa) VALUES ('hack', 'Hack', 'extensao', 'Rua 1', 'Goiânia', 'GO', 1, 1)",
+                'INSERT em seteban_unidades'
+            );
+            $this->assertCommandDenied(
+                $pdo,
+                "UPDATE seteban_unidades SET nome = 'Hack' WHERE id = {$unidadeId}",
+                'UPDATE em seteban_unidades'
+            );
+            $this->assertCommandDenied(
+                $pdo,
+                "DELETE FROM seteban_unidades WHERE id = {$unidadeId}",
+                'DELETE em seteban_unidades'
+            );
+
             // 3. Acesso NEGADO em seteban_inscricoes, logs internos e tabelas do painel
             $this->assertCommandDenied($pdo, 'SELECT id FROM seteban_inscricoes LIMIT 1', 'SELECT em seteban_inscricoes');
             $this->assertCommandDenied(
@@ -128,6 +166,10 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
             $this->assertCommandDenied($pdo, 'SELECT id FROM seteban_conteudo_audit_logs LIMIT 1', 'SELECT em seteban_conteudo_audit_logs');
             $this->assertCommandDenied($pdo, 'SELECT id FROM users LIMIT 1', 'SELECT em users');
         } finally {
+            if ($unidadeId !== null) {
+                DB::table('seteban_unidades')->where('id', $unidadeId)->delete();
+            }
+
             if ($midiaId !== null) {
                 DB::table('seteban_midias')->where('id', $midiaId)->delete();
             }
