@@ -32,6 +32,9 @@ CONTENT_TABLES=(
     "seteban_midias"
     "seteban_unidades"
     "seteban_horarios"
+    "seteban_cursos"
+    "seteban_curso_unidade"
+    "seteban_disciplinas"
 )
 
 env_get() {
@@ -176,6 +179,18 @@ EOF
         exit 1
     fi
     echo "  [OK] DELETE negado em seteban_horarios."
+
+    if mysql --defaults-extra-file="$READ_CNF" -e "DELETE FROM seteban_cursos WHERE id = 1;" >/dev/null 2>&1; then
+        echo "  [FALHA] DELETE em seteban_cursos deveria ter sido negado!" >&2
+        exit 1
+    fi
+    echo "  [OK] DELETE negado em seteban_cursos."
+
+    if mysql --defaults-extra-file="$READ_CNF" -e "DELETE FROM seteban_disciplinas WHERE id = 1;" >/dev/null 2>&1; then
+        echo "  [FALHA] DELETE em seteban_disciplinas deveria ter sido negado!" >&2
+        exit 1
+    fi
+    echo "  [OK] DELETE negado em seteban_disciplinas."
 
     for denied_table in seteban_inscricoes seteban_inscricao_access_logs seteban_conteudo_audit_logs users; do
         if mysql --defaults-extra-file="$READ_CNF" -e "SELECT 1 FROM \`${denied_table}\` LIMIT 1;" >/dev/null 2>&1; then

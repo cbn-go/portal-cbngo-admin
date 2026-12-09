@@ -31,6 +31,9 @@ class SchemaIntegrityTest extends TestCase
         $this->assertTrue(Schema::hasTable('seteban_midias'));
         $this->assertTrue(Schema::hasTable('seteban_unidades'));
         $this->assertTrue(Schema::hasTable('seteban_horarios'));
+        $this->assertTrue(Schema::hasTable('seteban_cursos'));
+        $this->assertTrue(Schema::hasTable('seteban_curso_unidade'));
+        $this->assertTrue(Schema::hasTable('seteban_disciplinas'));
     }
 
     public function test_churches_columns_and_indexes(): void
@@ -474,6 +477,46 @@ class SchemaIntegrityTest extends TestCase
         ]));
         $this->assertForeignKeyOnDelete('seteban_horarios', 'unidade_id', 'seteban_unidades', 'cascade');
         $this->assertForeignKeyOnDelete('seteban_horarios', 'updated_by', 'users', 'set null');
+
+        $this->assertTrue(Schema::hasColumns('seteban_cursos', [
+            'id',
+            'slug',
+            'nome',
+            'tipo',
+            'modalidade',
+            'duracao',
+            'carga_horaria_total',
+            'objetivo',
+            'publico',
+            'requisitos_admissao',
+            'inclui_projeto_final',
+            'ordem',
+            'ativo',
+            'updated_by',
+            'created_at',
+            'updated_at',
+        ]));
+        $this->assertForeignKeyOnDelete('seteban_cursos', 'updated_by', 'users', 'set null');
+
+        $this->assertTrue(Schema::hasColumns('seteban_curso_unidade', ['curso_id', 'unidade_id']));
+        $this->assertForeignKeyOnDelete('seteban_curso_unidade', 'curso_id', 'seteban_cursos', 'cascade');
+        $this->assertForeignKeyOnDelete('seteban_curso_unidade', 'unidade_id', 'seteban_unidades', 'cascade');
+
+        $this->assertTrue(Schema::hasColumns('seteban_disciplinas', [
+            'id',
+            'curso_id',
+            'semestre',
+            'ordem',
+            'nome',
+            'tipo',
+            'carga_horaria',
+            'ementa',
+            'updated_by',
+            'created_at',
+            'updated_at',
+        ]));
+        $this->assertForeignKeyOnDelete('seteban_disciplinas', 'curso_id', 'seteban_cursos', 'cascade');
+        $this->assertForeignKeyOnDelete('seteban_disciplinas', 'updated_by', 'users', 'set null');
     }
 
     private function assertForeignKeyOnDelete(string $table, string $column, string $references, string $onDelete): void

@@ -17,6 +17,10 @@ class SetebanUnidadesMigrationAndSeederTest extends TestCase
 
     private const CHILD_HORARIOS_MIGRATION_FILE = 'migrations/2026_12_09_170000_create_seteban_horarios_table.php';
 
+    private const CHILD_CURSOS_MIGRATION_FILE = 'migrations/2026_12_09_180000_create_seteban_cursos_table.php';
+
+    private const CHILD_DISCIPLINAS_MIGRATION_FILE = 'migrations/2026_12_09_180100_create_seteban_disciplinas_table.php';
+
     public function test_migration_creates_table_columns_indexes_and_rolls_back_cleanly(): void
     {
         $this->assertTrue(Schema::hasTable('seteban_unidades'));
@@ -53,10 +57,22 @@ class SetebanUnidadesMigrationAndSeederTest extends TestCase
         $this->assertTrue(Schema::hasIndex('seteban_unidades', ['ordem']));
         $this->assertTrue(Schema::hasIndex('seteban_unidades', ['ativa', 'ordem']));
 
+        $disciplinasRolledBack = false;
+        $cursosRolledBack = false;
         $horariosRolledBack = false;
         $unidadesRolledBack = false;
 
         try {
+            if (Schema::hasTable('seteban_disciplinas')) {
+                $this->runMigrationMethod('down', self::CHILD_DISCIPLINAS_MIGRATION_FILE);
+                $disciplinasRolledBack = true;
+            }
+
+            if (Schema::hasTable('seteban_curso_unidade') || Schema::hasTable('seteban_cursos')) {
+                $this->runMigrationMethod('down', self::CHILD_CURSOS_MIGRATION_FILE);
+                $cursosRolledBack = true;
+            }
+
             if (Schema::hasTable('seteban_horarios')) {
                 $this->runMigrationMethod('down', self::CHILD_HORARIOS_MIGRATION_FILE);
                 $horariosRolledBack = true;
@@ -74,6 +90,16 @@ class SetebanUnidadesMigrationAndSeederTest extends TestCase
                 $this->runMigrationMethod('up', self::CHILD_HORARIOS_MIGRATION_FILE);
                 $horariosRolledBack = false;
             }
+
+            if ($cursosRolledBack) {
+                $this->runMigrationMethod('up', self::CHILD_CURSOS_MIGRATION_FILE);
+                $cursosRolledBack = false;
+            }
+
+            if ($disciplinasRolledBack) {
+                $this->runMigrationMethod('up', self::CHILD_DISCIPLINAS_MIGRATION_FILE);
+                $disciplinasRolledBack = false;
+            }
         } finally {
             if ($unidadesRolledBack) {
                 $this->runMigrationMethod('up');
@@ -81,6 +107,14 @@ class SetebanUnidadesMigrationAndSeederTest extends TestCase
 
             if ($horariosRolledBack) {
                 $this->runMigrationMethod('up', self::CHILD_HORARIOS_MIGRATION_FILE);
+            }
+
+            if ($cursosRolledBack) {
+                $this->runMigrationMethod('up', self::CHILD_CURSOS_MIGRATION_FILE);
+            }
+
+            if ($disciplinasRolledBack) {
+                $this->runMigrationMethod('up', self::CHILD_DISCIPLINAS_MIGRATION_FILE);
             }
         }
     }
