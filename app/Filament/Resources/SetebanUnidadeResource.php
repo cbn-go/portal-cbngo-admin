@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Enums\SetebanUnidadeTipo;
 use App\Filament\Resources\SetebanUnidadeResource\Pages;
+use App\Filament\Resources\SetebanUnidadeResource\RelationManagers;
 use App\Filament\Support\SetebanImageField;
 use App\Models\SetebanUnidade;
 use Closure;
@@ -302,6 +303,13 @@ class SetebanUnidadeResource extends Resource
                 Tables\Actions\DeleteAction::make(),
             ])
             ->bulkActions([]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            RelationManagers\HorariosRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

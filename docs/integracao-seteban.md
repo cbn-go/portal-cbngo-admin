@@ -230,6 +230,7 @@ REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'seteban_site_leitura'@'localhost';
 GRANT SELECT ON `<DB_DATABASE>`.`seteban_conteudo_versao` TO 'seteban_site_leitura'@'localhost';
 GRANT SELECT ON `<DB_DATABASE>`.`seteban_midias` TO 'seteban_site_leitura'@'localhost';
 GRANT SELECT ON `<DB_DATABASE>`.`seteban_unidades` TO 'seteban_site_leitura'@'localhost';
+GRANT SELECT ON `<DB_DATABASE>`.`seteban_horarios` TO 'seteban_site_leitura'@'localhost';
 FLUSH PRIVILEGES;
 SHOW GRANTS FOR 'seteban_site_leitura'@'localhost';
 ```
@@ -251,5 +252,12 @@ bash scripts/provision-seteban-site-leitura-user.sh --verify
 - **Seeder idempotente:** `Database\Seeders\SetebanUnidadeSeeder` (reproduz as 5 unidades atuais de `unidades.json` com os slugs `sede`, `renovo`, `filadelfia`, `anapolis` e `rio-verde`, sem sobrescrever edições futuras).
 - **`slug` imutável:** garantido na interface Filament (`/admin/seteban/site/unidades`), na página de edição e no model `SetebanUnidade`.
 - **Unidades inativas:** `ativa = false` remove a unidade de `SetebanUnidade::ativas()` / `opcoesAtivas()` (site e formulário de matrícula), preservando o nome legível em `SetebanInscricao::unidadeOptions()` / `unidadeLabel()` para pré-inscrições antigas.
+
+### Horários por Unidade (`seteban_horarios`, #147)
+- **Migration:** `database/migrations/2026_12_09_170000_create_seteban_horarios_table.php` (`unidade_id` com `ON DELETE CASCADE`, `tipo` em `aula`/`atendimento`, `dias_semana` JSON normalizado `seg`..`dom`, `hora_inicio`/`hora_fim` em `CHAR(5)` `HH:MM`, `observacao`, `ordem`, `updated_by`).
+- **Gerenciamento integrado:** editado exclusivamente pelo `HorariosRelationManager` dentro de `SetebanUnidadeResource`, sem tela solta na navegação.
+- **Regras de integridade (`SetebanHorarioValidator`):** `hora_fim > hora_inicio` e proibição de sobreposição para o mesmo dia da semana e mesmo `tipo` dentro da unidade (horários de tipos distintos, como `aula` e `atendimento` na Sede, podem coexistir).
+- **Fallback sem horário:** unidades sem registros em `seteban_horarios` (ex.: Anápolis e Rio Verde) devem exibir no site `"Horário a confirmar com a secretaria"` (`SetebanHorario::MENSAGEM_SEM_HORARIO` / `SetebanUnidade::resumoHorarios()`).
+- **Seeder idempotente:** `Database\Seeders\SetebanHorarioSeeder` reproduz os 7 horários atuais de `unidades.json` sem sobrescrever edições manuais.
 
 
