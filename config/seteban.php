@@ -57,6 +57,23 @@ return [
         'seteban_disciplinas',
         'seteban_valores',
         'seteban_contato',
+        'seteban_categorias_blog',
+        'seteban_posts',
+        'seteban_posts_redirecionamentos',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | URL pública do site SETEBAN-GO e pré-visualização assinada do Blog
+    |--------------------------------------------------------------------------
+    | Utilizados para gerar links assinados com prazo de expiração (HMAC-SHA256)
+    | permitindo pré-visualizar rascunhos e agendados antes da publicação.
+    */
+    'site_url' => env('SETEBAN_SITE_URL', 'https://seteban.cbngo.org.br'),
+
+    'preview' => [
+        'secret' => env('SETEBAN_PREVIEW_SECRET', ''),
+        'ttl_minutes' => (int) env('SETEBAN_PREVIEW_TTL_MINUTES', 120),
     ],
 
     /*

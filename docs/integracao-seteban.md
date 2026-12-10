@@ -236,6 +236,9 @@ GRANT SELECT ON `<DB_DATABASE>`.`seteban_curso_unidade` TO 'seteban_site_leitura
 GRANT SELECT ON `<DB_DATABASE>`.`seteban_disciplinas` TO 'seteban_site_leitura'@'localhost';
 GRANT SELECT ON `<DB_DATABASE>`.`seteban_valores` TO 'seteban_site_leitura'@'localhost';
 GRANT SELECT ON `<DB_DATABASE>`.`seteban_contato` TO 'seteban_site_leitura'@'localhost';
+GRANT SELECT ON `<DB_DATABASE>`.`seteban_categorias_blog` TO 'seteban_site_leitura'@'localhost';
+GRANT SELECT ON `<DB_DATABASE>`.`seteban_posts` TO 'seteban_site_leitura'@'localhost';
+GRANT SELECT ON `<DB_DATABASE>`.`seteban_posts_redirecionamentos` TO 'seteban_site_leitura'@'localhost';
 FLUSH PRIVILEGES;
 SHOW GRANTS FOR 'seteban_site_leitura'@'localhost';
 ```
@@ -283,5 +286,16 @@ bash scripts/provision-seteban-site-leitura-user.sh --verify
 - **Validações em dupla camada:** WhatsApp estrito em E.164 (`+5562981631570`), e-mails válidos (`email_secretaria`, `email_inscricoes`, `email_contato`) e URLs `https://` (`instagram_url`, `facebook_url`, `youtube_url`, `portal_aluno_url`).
 - **Auditoria:** toda alteração nos dados de contato (incluindo e-mails de destino dos formulários) grava diff antes/depois em `seteban_conteudo_audit_logs` e incrementa `seteban_conteudo_versao`.
 - **Seeder idempotente:** `Database\Seeders\SetebanContatoSeeder` reproduz os valores atuais do site sem sobrescrever edições manuais.
+
+### Blog: Postagens, Categorias e Agendamento (`seteban_categorias_blog`, `seteban_posts`, `seteban_posts_redirecionamentos`, #151)
+- **Migrations:** `2026_12_10_100000_create_seteban_categorias_blog_table.php`, `2026_12_10_100100_create_seteban_posts_table.php` e `2026_12_10_100200_create_seteban_posts_redirecionamentos_table.php`.
+- **Telas no painel:** `/admin/seteban/site/blog` (`SetebanPostResource`) e `/admin/seteban/site/blog-categorias` (`SetebanCategoriaBlogResource`, com drag-and-drop auditado).
+- **Regra de visibilidade no site público (`site-seteban-go#36`):**
+  - Exibir apenas registros em que `status = 'publicado' OR (status = 'agendado' AND publicado_em <= NOW())` (`SetebanPost::scopeVisiveisNoSite()`).
+  - Rascunhos e postagens agendadas para o futuro **nunca** aparecem na listagem nem em `/blog/{slug}` sem link assinado de pré-visualização.
+- **Sanitização de HTML (`SetebanBlogHtmlSanitizer`):** remove `<script>`, `<style>`, atributos `on*`, URLs `javascript:`/`data:` e `<iframe>` arbitrários, preservando exclusivamente embeds HTTPS do YouTube (`https://www.youtube.com/embed/{id}` e `https://www.youtube-nocookie.com/embed/{id}`).
+- **Imutabilidade de `slug` e redirecionamento:** o campo `slug` é bloqueado na edição após a primeira publicação (`primeira_publicacao_em`); eventuais alterações administrativas de slug em postagens já publicadas registram automaticamente o mapeamento em `seteban_posts_redirecionamentos` (`slug_antigo` → `post_id`) para redirecionamento HTTP 301 no site (`SetebanPost::resolverParaSite()`).
+- **Pré-visualização assinada (HMAC-SHA256):** `SetebanPostPreviewSigner` gera `{SETEBAN_SITE_URL}/blog/{slug}?preview_id={id}&expires={unix_ts}&signature={hmac}`, onde `signature = hash_hmac('sha256', "{id}|{slug}|{expires}", SETEBAN_PREVIEW_SECRET)`. O site público valida expiração (`expires >= time()`) e assinatura com `hash_equals` usando o mesmo segredo compartilhado (`SETEBAN_PREVIEW_SECRET`).
+- **Seeder idempotente:** `Database\Seeders\SetebanCategoriaBlogSeeder` cria as 4 categorias iniciais (`avisos`, `eventos`, `artigos`, `formaturas`) sem sobrescrever alterações futuras.
 
 
