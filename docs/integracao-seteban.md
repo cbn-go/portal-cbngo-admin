@@ -235,6 +235,7 @@ GRANT SELECT ON `<DB_DATABASE>`.`seteban_cursos` TO 'seteban_site_leitura'@'loca
 GRANT SELECT ON `<DB_DATABASE>`.`seteban_curso_unidade` TO 'seteban_site_leitura'@'localhost';
 GRANT SELECT ON `<DB_DATABASE>`.`seteban_disciplinas` TO 'seteban_site_leitura'@'localhost';
 GRANT SELECT ON `<DB_DATABASE>`.`seteban_valores` TO 'seteban_site_leitura'@'localhost';
+GRANT SELECT ON `<DB_DATABASE>`.`seteban_contato` TO 'seteban_site_leitura'@'localhost';
 FLUSH PRIVILEGES;
 SHOW GRANTS FOR 'seteban_site_leitura'@'localhost';
 ```
@@ -276,5 +277,11 @@ bash scripts/provision-seteban-site-leitura-user.sh --verify
 - **Valores em centavos:** `valor_centavos` (`BIGINT UNSIGNED`, `>= 0`), entrada em reais no formulário (`SetebanValorResource`) com recusa de negativos em dupla camada.
 - **Vigência e precedência:** `SetebanCurso::valoresVigentesParaSite(?int $unidadeId, ?CarbonInterface $data)` exibe apenas valores vigentes na data e substitui o valor geral (`unidade_id IS NULL`) pelo específico da unidade quando possuem a mesma descrição.
 - **Interruptor por curso:** `seteban_cursos.exibir_valores_site` (padrão `false`); quando desligado, o site continua exibindo `"Consulte a secretaria"` (`SetebanValor::MENSAGEM_CONSULTE_SECRETARIA`).
+
+### Dados de Contato e Redes Sociais (`seteban_contato`, #150)
+- **Migration:** `2026_12_09_200000_create_seteban_contato_table.php` (tabela singleton `id = 1`, gerenciada pela página `/admin/seteban/site/contato`).
+- **Validações em dupla camada:** WhatsApp estrito em E.164 (`+5562981631570`), e-mails válidos (`email_secretaria`, `email_inscricoes`, `email_contato`) e URLs `https://` (`instagram_url`, `facebook_url`, `youtube_url`, `portal_aluno_url`).
+- **Auditoria:** toda alteração nos dados de contato (incluindo e-mails de destino dos formulários) grava diff antes/depois em `seteban_conteudo_audit_logs` e incrementa `seteban_conteudo_versao`.
+- **Seeder idempotente:** `Database\Seeders\SetebanContatoSeeder` reproduz os valores atuais do site sem sobrescrever edições manuais.
 
 
