@@ -27,6 +27,7 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
         $this->assertContains('seteban_curso_unidade', $contentTables);
         $this->assertContains('seteban_disciplinas', $contentTables);
         $this->assertContains('seteban_valores', $contentTables);
+        $this->assertContains('seteban_contato', $contentTables);
 
         foreach ($contentTables as $table) {
             $this->assertTrue(Schema::hasTable($table), "Tabela de conteúdo {$table} não existe.");
@@ -62,6 +63,7 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
         $cursoId = null;
         $disciplinaId = null;
         $valorId = null;
+        $insertedContato = false;
 
         try {
             $midiaId = DB::table('seteban_midias')->insertGetId([
@@ -143,6 +145,19 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
                 'updated_at' => now(),
             ]);
 
+            if (! DB::table('seteban_contato')->where('id', 1)->exists()) {
+                DB::table('seteban_contato')->insert([
+                    'id' => 1,
+                    'whatsapp_e164' => '+5562981631570',
+                    'email_secretaria' => 'secretaria@setebango.com.br',
+                    'email_inscricoes' => 'secretaria@setebango.com.br',
+                    'email_contato' => 'secretaria@setebango.com.br',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                $insertedContato = true;
+            }
+
             $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $database);
             $pdo = new PDO($dsn, $readUser, $readPassword, [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -195,6 +210,10 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
             $valorRow = $valorStmt->fetch(PDO::FETCH_ASSOC);
             $this->assertIsArray($valorRow);
             $this->assertSame(15000, (int) $valorRow['valor_centavos']);
+
+            $contatoRow = $pdo->query('SELECT id, whatsapp_e164, email_secretaria FROM seteban_contato WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
+            $this->assertIsArray($contatoRow);
+            $this->assertSame(1, (int) $contatoRow['id']);
 
             // 2. INSERT, UPDATE e DELETE NEGADOS nas tabelas de conteúdo
             $this->assertCommandDenied(
@@ -286,6 +305,16 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
                 "DELETE FROM seteban_valores WHERE id = {$valorId}",
                 'DELETE em seteban_valores'
             );
+            $this->assertCommandDenied(
+                $pdo,
+                "UPDATE seteban_contato SET email_inscricoes = 'hack@evil.test' WHERE id = 1",
+                'UPDATE em seteban_contato'
+            );
+            $this->assertCommandDenied(
+                $pdo,
+                'DELETE FROM seteban_contato WHERE id = 1',
+                'DELETE em seteban_contato'
+            );
 
             // 3. Acesso NEGADO em seteban_inscricoes, logs internos e tabelas do painel
             $this->assertCommandDenied($pdo, 'SELECT id FROM seteban_inscricoes LIMIT 1', 'SELECT em seteban_inscricoes');
@@ -298,6 +327,10 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
             $this->assertCommandDenied($pdo, 'SELECT id FROM seteban_conteudo_audit_logs LIMIT 1', 'SELECT em seteban_conteudo_audit_logs');
             $this->assertCommandDenied($pdo, 'SELECT id FROM users LIMIT 1', 'SELECT em users');
         } finally {
+            if ($insertedContato) {
+                DB::table('seteban_contato')->where('id', 1)->delete();
+            }
+
             if ($valorId !== null) {
                 DB::table('seteban_valores')->where('id', $valorId)->delete();
             }

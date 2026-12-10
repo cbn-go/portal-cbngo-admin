@@ -55,6 +55,7 @@ class EnsureAdminPanelModuleAccess
             $canSite
             && (
                 str_starts_with($routeName, 'filament.admin.resources.seteban.site.')
+                || str_starts_with($routeName, 'filament.admin.pages.seteban.site.')
                 || str_starts_with($routeName, 'filament.admin.pages.seteban-site-')
             )
         ) {
