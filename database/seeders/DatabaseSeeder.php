@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             SetebanHorarioSeeder::class,
             SetebanCursoSeeder::class,
             SetebanContatoSeeder::class,
+            SetebanCategoriaBlogSeeder::class,
         ]);
 
         if (app()->environment('local', 'testing')) {

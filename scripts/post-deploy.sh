@@ -27,6 +27,7 @@ chmod -R ug+rwx storage bootstrap/cache || true
 "$PHP_BIN" artisan db:seed --class=SetebanHorarioSeeder --force
 "$PHP_BIN" artisan db:seed --class=SetebanCursoSeeder --force
 "$PHP_BIN" artisan db:seed --class=SetebanContatoSeeder --force
+"$PHP_BIN" artisan db:seed --class=SetebanCategoriaBlogSeeder --force
 "$PHP_BIN" artisan storage:link --force || true
 # Malha do mapa do Painel de Estratégia: baixa só se ainda não existir; sem ela o mapa mostra um aviso.
 "$PHP_BIN" artisan strategy:sync-map --if-missing || true

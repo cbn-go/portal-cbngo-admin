@@ -36,6 +36,9 @@ class SchemaIntegrityTest extends TestCase
         $this->assertTrue(Schema::hasTable('seteban_disciplinas'));
         $this->assertTrue(Schema::hasTable('seteban_valores'));
         $this->assertTrue(Schema::hasTable('seteban_contato'));
+        $this->assertTrue(Schema::hasTable('seteban_categorias_blog'));
+        $this->assertTrue(Schema::hasTable('seteban_posts'));
+        $this->assertTrue(Schema::hasTable('seteban_posts_redirecionamentos'));
     }
 
     public function test_churches_columns_and_indexes(): void
@@ -557,6 +560,51 @@ class SchemaIntegrityTest extends TestCase
             'updated_at',
         ]));
         $this->assertForeignKeyOnDelete('seteban_contato', 'updated_by', 'users', 'set null');
+
+        $this->assertTrue(Schema::hasColumns('seteban_categorias_blog', [
+            'id',
+            'nome',
+            'slug',
+            'ordem',
+            'updated_by',
+            'created_at',
+            'updated_at',
+        ]));
+        $this->assertForeignKeyOnDelete('seteban_categorias_blog', 'updated_by', 'users', 'set null');
+
+        $this->assertTrue(Schema::hasColumns('seteban_posts', [
+            'id',
+            'categoria_id',
+            'titulo',
+            'slug',
+            'resumo',
+            'corpo',
+            'capa_caminho',
+            'capa_original',
+            'capa_alt',
+            'capa_largura',
+            'capa_altura',
+            'autor_nome',
+            'status',
+            'publicado_em',
+            'primeira_publicacao_em',
+            'seo_titulo',
+            'seo_descricao',
+            'destaque_home',
+            'updated_by',
+            'created_at',
+            'updated_at',
+        ]));
+        $this->assertForeignKeyOnDelete('seteban_posts', 'categoria_id', 'seteban_categorias_blog', 'set null');
+        $this->assertForeignKeyOnDelete('seteban_posts', 'updated_by', 'users', 'set null');
+
+        $this->assertTrue(Schema::hasColumns('seteban_posts_redirecionamentos', [
+            'id',
+            'post_id',
+            'slug_antigo',
+            'created_at',
+        ]));
+        $this->assertForeignKeyOnDelete('seteban_posts_redirecionamentos', 'post_id', 'seteban_posts', 'cascade');
     }
 
     private function assertForeignKeyOnDelete(string $table, string $column, string $references, string $onDelete): void

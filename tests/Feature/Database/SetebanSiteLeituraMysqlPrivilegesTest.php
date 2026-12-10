@@ -28,6 +28,9 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
         $this->assertContains('seteban_disciplinas', $contentTables);
         $this->assertContains('seteban_valores', $contentTables);
         $this->assertContains('seteban_contato', $contentTables);
+        $this->assertContains('seteban_categorias_blog', $contentTables);
+        $this->assertContains('seteban_posts', $contentTables);
+        $this->assertContains('seteban_posts_redirecionamentos', $contentTables);
 
         foreach ($contentTables as $table) {
             $this->assertTrue(Schema::hasTable($table), "Tabela de conteúdo {$table} não existe.");
@@ -64,6 +67,9 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
         $disciplinaId = null;
         $valorId = null;
         $insertedContato = false;
+        $categoriaBlogId = null;
+        $postId = null;
+        $redirecionamentoId = null;
 
         try {
             $midiaId = DB::table('seteban_midias')->insertGetId([
@@ -158,6 +164,37 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
                 $insertedContato = true;
             }
 
+            $catSlug = 'priv-cat-'.bin2hex(random_bytes(4));
+            $categoriaBlogId = DB::table('seteban_categorias_blog')->insertGetId([
+                'nome' => 'Categoria Teste',
+                'slug' => $catSlug,
+                'ordem' => 99,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $postSlug = 'priv-post-'.bin2hex(random_bytes(4));
+            $postId = DB::table('seteban_posts')->insertGetId([
+                'categoria_id' => $categoriaBlogId,
+                'titulo' => 'Post Teste Privilégio',
+                'slug' => $postSlug,
+                'corpo' => '<p>Conteúdo de teste</p>',
+                'autor_nome' => 'Secretaria',
+                'status' => 'publicado',
+                'publicado_em' => now(),
+                'primeira_publicacao_em' => now(),
+                'destaque_home' => false,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $oldSlug = 'priv-old-'.bin2hex(random_bytes(4));
+            $redirecionamentoId = DB::table('seteban_posts_redirecionamentos')->insertGetId([
+                'post_id' => $postId,
+                'slug_antigo' => $oldSlug,
+                'created_at' => now(),
+            ]);
+
             $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $database);
             $pdo = new PDO($dsn, $readUser, $readPassword, [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -214,6 +251,24 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
             $contatoRow = $pdo->query('SELECT id, whatsapp_e164, email_secretaria FROM seteban_contato WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
             $this->assertIsArray($contatoRow);
             $this->assertSame(1, (int) $contatoRow['id']);
+
+            $catStmt = $pdo->prepare('SELECT id, slug FROM seteban_categorias_blog WHERE id = :id');
+            $catStmt->execute(['id' => $categoriaBlogId]);
+            $catRow = $catStmt->fetch(PDO::FETCH_ASSOC);
+            $this->assertIsArray($catRow);
+            $this->assertSame($catSlug, $catRow['slug']);
+
+            $postStmt = $pdo->prepare('SELECT id, slug, status FROM seteban_posts WHERE id = :id');
+            $postStmt->execute(['id' => $postId]);
+            $postRow = $postStmt->fetch(PDO::FETCH_ASSOC);
+            $this->assertIsArray($postRow);
+            $this->assertSame($postSlug, $postRow['slug']);
+
+            $redirStmt = $pdo->prepare('SELECT id, slug_antigo FROM seteban_posts_redirecionamentos WHERE id = :id');
+            $redirStmt->execute(['id' => $redirecionamentoId]);
+            $redirRow = $redirStmt->fetch(PDO::FETCH_ASSOC);
+            $this->assertIsArray($redirRow);
+            $this->assertSame($oldSlug, $redirRow['slug_antigo']);
 
             // 2. INSERT, UPDATE e DELETE NEGADOS nas tabelas de conteúdo
             $this->assertCommandDenied(
@@ -315,6 +370,21 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
                 'DELETE FROM seteban_contato WHERE id = 1',
                 'DELETE em seteban_contato'
             );
+            $this->assertCommandDenied(
+                $pdo,
+                "UPDATE seteban_categorias_blog SET nome = 'Hack' WHERE id = {$categoriaBlogId}",
+                'UPDATE em seteban_categorias_blog'
+            );
+            $this->assertCommandDenied(
+                $pdo,
+                "UPDATE seteban_posts SET titulo = 'Hack' WHERE id = {$postId}",
+                'UPDATE em seteban_posts'
+            );
+            $this->assertCommandDenied(
+                $pdo,
+                "DELETE FROM seteban_posts_redirecionamentos WHERE id = {$redirecionamentoId}",
+                'DELETE em seteban_posts_redirecionamentos'
+            );
 
             // 3. Acesso NEGADO em seteban_inscricoes, logs internos e tabelas do painel
             $this->assertCommandDenied($pdo, 'SELECT id FROM seteban_inscricoes LIMIT 1', 'SELECT em seteban_inscricoes');
@@ -327,6 +397,18 @@ class SetebanSiteLeituraMysqlPrivilegesTest extends TestCase
             $this->assertCommandDenied($pdo, 'SELECT id FROM seteban_conteudo_audit_logs LIMIT 1', 'SELECT em seteban_conteudo_audit_logs');
             $this->assertCommandDenied($pdo, 'SELECT id FROM users LIMIT 1', 'SELECT em users');
         } finally {
+            if ($redirecionamentoId !== null) {
+                DB::table('seteban_posts_redirecionamentos')->where('id', $redirecionamentoId)->delete();
+            }
+
+            if ($postId !== null) {
+                DB::table('seteban_posts')->where('id', $postId)->delete();
+            }
+
+            if ($categoriaBlogId !== null) {
+                DB::table('seteban_categorias_blog')->where('id', $categoriaBlogId)->delete();
+            }
+
             if ($insertedContato) {
                 DB::table('seteban_contato')->where('id', 1)->delete();
             }
