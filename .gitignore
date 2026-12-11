@@ -24,6 +24,9 @@ yarn-error.log
 /.vscode
 /.zed
 
+# Azure Bicep build artifacts (nunca commitar parameters com secrets)
+/infra/azure/*.json
+
 # Dados sensíveis de produção / Ormiban (LGPD)
 *FICHAS*
 *fichas*
