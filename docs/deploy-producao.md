@@ -2,6 +2,8 @@
 
 Conta compartilhada Hostinger (LiteSpeed + CloudLinux). Equivale ao critério 10.1 da [issue #10](https://github.com/cbn-go/portal-cbngo-admin/issues/10): PHP 8.2+, HTTPS e HTTP/2. Não há Nginx nem PHP-FPM gerenciado por nós.
 
+> **Azure:** o staging do Cenário 1 já foi provisionado ([#169](https://github.com/cbn-go/portal-cbngo-admin/issues/169)). Produção **permanece na Hostinger** até o cutover ([#172](https://github.com/cbn-go/portal-cbngo-admin/issues/172)). Detalhes: [azure-provisioning.md](azure-provisioning.md).
+
 **Não publique neste caminho:** `~/domains/cbngo.com.br` (WordPress vivo).
 
 ## Sites
