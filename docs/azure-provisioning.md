@@ -67,9 +67,11 @@ Ver detalhes em [`infra/azure/README.md`](../infra/azure/README.md).
 
 | Issue | Escopo |
 |---|---|
-| #170 | Deploy do Laravel no App Service (staging) |
+| #170 | Deploy do Laravel no App Service (staging) — ver [azure-deploy-staging.md](azure-deploy-staging.md) |
 | #171 | Migração de dados/arquivos Hostinger → Azure |
 | #172 | DNS, TLS e cutover de produção |
 | #173 | Monitoramento, alertas operacionais e runbook |
 
 Produção continua na Hostinger até #172 — ver [deploy-producao.md](deploy-producao.md).
+
+> **Nota:** `FILESYSTEM_DISK` no staging é `local`. As settings `AZURE_STORAGE_*` ficam reservadas para a migração de mídia (#171).
