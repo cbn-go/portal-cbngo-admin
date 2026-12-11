@@ -1,0 +1,60 @@
+name: Azure staging scheduler
+
+# Plano B1 sem Always On: schedule Laravel (strategy:sync-*) via runner + MySQL.
+# Kudu não tem php neste stack. Sem queue worker contínuo (não há ShouldQueue).
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+jobs:
+  schedule-run:
+    runs-on: ubuntu-latest
+    env:
+      AZURE_WEBAPP_NAME: app-cbngo-admin-stg-wus2
+      AZURE_RESOURCE_GROUP: rg-cbngo-stg-wus2
+      AZURE_MYSQL_SERVER: mysql-cbngo-stg-wus2
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Skip if Azure credentials missing
+        id: check
+        run: |
+          if [ -z "${{ secrets.AZURE_CREDENTIALS }}" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "AZURE_CREDENTIALS not set; skipping."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Azure login
+        if: steps.check.outputs.skip == 'false'
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Setup PHP
+        if: steps.check.outputs.skip == 'false'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql
+          coverage: none
+          tools: composer
+
+      - name: Install PHP dependencies
+        if: steps.check.outputs.skip == 'false'
+        run: |
+          cp .env.example .env
+          composer install --no-dev --optimize-autoloader --prefer-dist --no-progress --no-interaction --no-scripts
+          rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
+          php artisan package:discover --ansi
+
+      - name: Run php artisan schedule:run
+        if: steps.check.outputs.skip == 'false'
+        run: |
+          chmod +x scripts/azure-stg-db-task.sh
+          ./scripts/azure-stg-db-task.sh "php artisan schedule:run"

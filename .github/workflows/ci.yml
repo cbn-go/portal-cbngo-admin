@@ -182,3 +182,111 @@ jobs:
           ssh -p "$DEPLOY_PORT" -i "$HOME/.ssh/id_ed25519" -o IdentitiesOnly=yes \
             "${DEPLOY_USER}@${DEPLOY_HOST}" \
             "chmod +x '${DEPLOY_PATH}/scripts/post-deploy.sh' '${DEPLOY_PATH}/scripts/backup-producao.sh' && '${DEPLOY_PATH}/scripts/post-deploy.sh'"
+
+  deploy-azure-stg:
+    needs: [quality, tests-mysql]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    env:
+      AZURE_WEBAPP_NAME: app-cbngo-admin-stg-wus2
+      AZURE_RESOURCE_GROUP: rg-cbngo-stg-wus2
+      AZURE_MYSQL_SERVER: mysql-cbngo-stg-wus2
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql
+          coverage: none
+          tools: composer
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: ${{ runner.os }}-composer-prod-${{ hashFiles('composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-prod-
+
+      - name: Install PHP dependencies
+        run: |
+          cp .env.example .env
+          composer install --no-dev --optimize-autoloader --prefer-dist --no-progress --no-interaction --no-scripts
+          php artisan key:generate --force
+          rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
+          php artisan package:discover --ansi
+          php artisan filament:upgrade
+
+      - name: Build frontend assets
+        run: |
+          npm ci
+          npm run build
+
+      - name: Package deploy zip
+        run: |
+          chmod +x scripts/azure-post-deploy.sh scripts/azure-stg-db-task.sh deploy/azure/startup.sh
+          zip -r deploy-azure-stg.zip . \
+            -x ".git/*" \
+            -x ".github/*" \
+            -x "node_modules/*" \
+            -x "tests/*" \
+            -x ".env" \
+            -x ".env.*" \
+            -x "deploy-azure-stg.zip" \
+            -x "database/database.sqlite" \
+            -x "storage/logs/*" \
+            -x "storage/framework/cache/data/*" \
+            -x "public/hot" \
+            -x "public/storage"
+
+      - name: Deploy to Azure Web App (staging)
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: deploy-azure-stg.zip
+
+      - name: Migrate and seed via runner (MySQL firewall + Artisan)
+        # Kudu no App Service Linux PHP não tem binário php; migrate roda no runner.
+        run: |
+          chmod +x scripts/azure-stg-db-task.sh
+          ./scripts/azure-stg-db-task.sh "php artisan migrate --force"
+          ./scripts/azure-stg-db-task.sh "php artisan db:seed --class=MunicipalitySeeder --force"
+          ./scripts/azure-stg-db-task.sh "php artisan db:seed --class=StatuteSeeder --force"
+          ./scripts/azure-stg-db-task.sh "php artisan db:seed --class=InstitutionalSettingSeeder --force"
+          ./scripts/azure-stg-db-task.sh "php artisan db:seed --class=SetebanUnidadeSeeder --force"
+          ./scripts/azure-stg-db-task.sh "php artisan db:seed --class=SetebanHorarioSeeder --force"
+          ./scripts/azure-stg-db-task.sh "php artisan db:seed --class=SetebanCursoSeeder --force"
+          ./scripts/azure-stg-db-task.sh "php artisan db:seed --class=SetebanContatoSeeder --force"
+          ./scripts/azure-stg-db-task.sh "php artisan db:seed --class=SetebanCategoriaBlogSeeder --force"
+
+      - name: Restart App Service
+        run: az webapp restart --resource-group "$AZURE_RESOURCE_GROUP" --name "$AZURE_WEBAPP_NAME"
+
+      - name: Smoke check /up
+        run: |
+          for i in 1 2 3 4 5; do
+            if curl -fsS -o /dev/null -w "%{http_code}" \
+              "https://${AZURE_WEBAPP_NAME}.azurewebsites.net/up" | grep -q 200; then
+              echo "Health OK"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Health check failed"
+          curl -v "https://${AZURE_WEBAPP_NAME}.azurewebsites.net/up" || true
+          exit 1
