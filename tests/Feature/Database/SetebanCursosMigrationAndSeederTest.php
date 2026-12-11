@@ -149,15 +149,28 @@ class SetebanCursosMigrationAndSeederTest extends TestCase
         $this->assertCount(37, $disciplinas);
         $primeira = $disciplinas->first();
         $this->assertNotNull($primeira);
-        $this->assertSame('Língua Portuguesa Aplicada I', $primeira->nome);
+        $this->assertSame('Capelania', $primeira->nome);
         $this->assertSame(1, $primeira->ordem);
+        $this->assertSame(1, $primeira->semestre);
+        $this->assertSame(32, $primeira->carga_horaria);
         $this->assertSame(SetebanDisciplinaTipo::DISCIPLINA, $primeira->tipo);
 
         $ultima = $disciplinas->last();
         $this->assertNotNull($ultima);
         $this->assertSame('Projeto Final', $ultima->nome);
         $this->assertSame(37, $ultima->ordem);
+        $this->assertNull($ultima->semestre);
+        $this->assertNull($ultima->carga_horaria);
         $this->assertSame(SetebanDisciplinaTipo::PROJETO_FINAL, $ultima->tipo);
+
+        // Matriz 2027.1: 6 semestres x 6 disciplinas x 32 h/a = 1.152 h/a.
+        $porSemestre = $disciplinas->where('tipo', SetebanDisciplinaTipo::DISCIPLINA)->countBy('semestre')->all();
+        $this->assertSame([1 => 6, 2 => 6, 3 => 6, 4 => 6, 5 => 6, 6 => 6], $porSemestre);
+        $this->assertSame(1152, $curso->cargaHorariaCalculada());
+        $this->assertSame(1152, $curso->carga_horaria_total);
+        $this->assertSame('6 semestres', $curso->duracao);
+        $this->assertFalse($disciplinas->contains(fn ($d): bool => str_starts_with($d->nome, 'Língua Portuguesa')));
+        $this->assertTrue($disciplinas->contains('nome', 'Culto, Liturgia e Adoração'));
 
         // Idempotência: executar de novo não duplica nem sobrescreve edições
         $curso->update(['duracao' => '4 anos (8 semestres)']);
