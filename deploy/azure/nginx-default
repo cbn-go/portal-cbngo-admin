@@ -15,7 +15,15 @@ server {
         try_files $uri $uri/ /index.php?$query_string;
     }
 
-    location ~* \.(ogg|ogv|svg|svgz|eot|otf|woff|woff2|mp4|ttf|css|rss|atom|js|jpg|jpeg|gif|png|ico|zip|tgz|gz|rar|bz2|doc|xls|exe|ppt|tar|mid|midi|wav|bmp|rtf)$ {
+    # Livewire/Filament serve JS via Laravel routes (not files under public/).
+    # ^~ beats the static-asset regex below so /livewire/*.js is not 404'd.
+    location ^~ /livewire/ {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    # Note: do NOT include `js` here — Livewire/Filament serve JS via Laravel
+    # routes (/livewire/*). Static JS under public/ is still served by location /.
+    location ~* \.(ogg|ogv|svg|svgz|eot|otf|woff|woff2|mp4|ttf|css|rss|atom|jpg|jpeg|gif|png|ico|zip|tgz|gz|rar|bz2|doc|xls|exe|ppt|tar|mid|midi|wav|bmp|rtf)$ {
         expires 1d;
         access_log off;
         add_header Cache-Control public;
