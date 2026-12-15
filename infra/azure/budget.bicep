@@ -6,8 +6,9 @@ param budgetName string = 'budget-cbngo-annual'
 @description('Annual cost ceiling in USD (Scenario 1 teto).')
 param amount int = 2000
 
-@description('Email addresses for budget alerts.')
+@description('Email addresses for budget alerts (ops primary + shared mailbox).')
 param contactEmails array = [
+  'fabiooliveira@cbngo.org.br'
   'CBN-GO@cbngobr.onmicrosoft.com'
 ]
 

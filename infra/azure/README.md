@@ -13,6 +13,7 @@ Bicep para staging (#169) e produção (#172) do portal CBN-GO (épico [#160](ht
 | Storage + container | `stcbngo…` + `media` | `stcbngo…` + `media` |
 | Front Door (mídia) | — | `afd-cbngo-prd` |
 | Budget (subscription) | `budget-cbngo-annual` (US$ 2.000 / ano) | (mesmo) |
+| Log Analytics / Insights / alerts | — | `law-cbngo-prd-wus2` · `appi-cbngo-admin-prd-wus2` · `ag-cbngo-prd-ops` (#173) |
 
 Região: **West US 2** (a subscription retornou `ProvisionNotSupportedForRegion` para MySQL Flexible em East US; preços US comparáveis).
 
@@ -24,7 +25,7 @@ az account set --subscription "Azure subscription 1"
 az bicep install
 ```
 
-Providers necessários: `Microsoft.Web`, `Microsoft.DBforMySQL`, `Microsoft.Storage`, `Microsoft.Consumption`.
+Providers necessários: `Microsoft.Web`, `Microsoft.DBforMySQL`, `Microsoft.Storage`, `Microsoft.Consumption`, `Microsoft.Insights`, `Microsoft.OperationalInsights`.
 
 ## Deploy staging / produção
 
@@ -32,9 +33,10 @@ Providers necessários: `Microsoft.Web`, `Microsoft.DBforMySQL`, `Microsoft.Stor
 .\scripts\azure-provision-stg.ps1
 .\scripts\azure-provision-prd.ps1   # #172
 .\scripts\azure-prd-cdn.ps1         # Front Door Standard → Blob media
+.\scripts\azure-prd-monitoring.ps1  # #173 LA + Insights + availability + budget contacts
 ```
 
-Params: `main.bicepparam` (stg) · `main.prd.bicepparam` (prd). Cutover: [docs/azure-cutover-production.md](../../docs/azure-cutover-production.md).
+Params: `main.bicepparam` (stg) · `main.prd.bicepparam` (prd) · `monitoring.bicep` (prd). Cutover: [docs/azure-cutover-production.md](../../docs/azure-cutover-production.md). Runbook: [docs/azure-runbook.md](../../docs/azure-runbook.md).
 
 Ou manualmente:
 
@@ -67,8 +69,10 @@ az deployment sub create `
 - Guarde a senha no gerenciador de senhas da CBN-GO após o primeiro provisionamento.
 - Rotação: altere no MySQL Flexible e atualize `DB_PASSWORD` no App Service.
 
-## Fora deste pacote
+## Monitoramento (#173)
 
-Insights/runbook (#173).
+- Template: [`monitoring.bicep`](monitoring.bicep) — LAW 30d, App Insights sampling 20%, action group, diagnostics HTTP/console, availability `painel…/up`, alerta Http5xx.
+- Budget contacts: [`budget.bicep`](budget.bicep) inclui `fabiooliveira@cbngo.org.br`.
+- Ops: [azure-runbook.md](../../docs/azure-runbook.md).
 
-Documentação: [azure-provisioning.md](../../docs/azure-provisioning.md) · [azure-cutover-production.md](../../docs/azure-cutover-production.md).
+Documentação: [azure-provisioning.md](../../docs/azure-provisioning.md) · [azure-cutover-production.md](../../docs/azure-cutover-production.md) · [azure-runbook.md](../../docs/azure-runbook.md).
