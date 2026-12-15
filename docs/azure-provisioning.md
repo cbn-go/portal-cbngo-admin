@@ -13,17 +13,17 @@ IaC: [`infra/azure/`](../infra/azure/) · Scripts: [`azure-provision-stg.ps1`](.
 
 ## Naming
 
-| Recurso | Nome |
-|---|---|
-| Resource group | `rg-cbngo-stg-wus2` |
-| App Service Plan | `asp-cbngo-stg-wus2` (Basic B1 Linux) |
-| Web App | `app-cbngo-admin-stg-wus2` |
-| Hostname | `app-cbngo-admin-stg-wus2.azurewebsites.net` |
-| MySQL Flexible | `mysql-cbngo-stg-wus2.mysql.database.azure.com` |
-| Database / user | `cbngo` / `cbngo_app` |
-| Storage | `stcbngostgwus2kdtdefk6al` |
-| Blob container | `media` (privado; PDF/imagens — sem vídeo) |
-| Budget | `budget-cbngo-annual` (US$ 2.000 / ano, alertas 50/80/100%) |
+| Recurso | Staging | Produção (#172) |
+|---|---|---|
+| Resource group | `rg-cbngo-stg-wus2` | `rg-cbngo-prd-wus2` |
+| App Service Plan | `asp-cbngo-stg-wus2` | `asp-cbngo-prd-wus2` |
+| Web App | `app-cbngo-admin-stg-wus2` | `app-cbngo-admin-prd-wus2` |
+| Custom domain | — | `painel.cbngo.org.br` |
+| MySQL Flexible | `mysql-cbngo-stg-wus2` | `mysql-cbngo-prd-wus2` |
+| Database / user | `cbngo` / `cbngo_app` | idem |
+| Storage | `stcbngostgwus2kdtdefk6al` | `stcbngoprdwus27zcglbfvtw` |
+| Blob / Front Door | container `media` | `media` + `afd-cbngo-prd` → `media.cbngo.org.br` |
+| Budget | `budget-cbngo-annual` (US$ 2.000 / ano) | (mesmo) |
 
 ## Custo esperado
 
