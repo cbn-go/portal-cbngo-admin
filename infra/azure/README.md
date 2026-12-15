@@ -1,17 +1,18 @@
 # Azure IaC (Cenário 1)
 
-Bicep para o staging do portal CBN-GO (issue [#169](https://github.com/cbn-go/portal-cbngo-admin/issues/169), épico [#160](https://github.com/cbn-go/portal-cbngo-admin/issues/160)).
+Bicep para staging (#169) e produção (#172) do portal CBN-GO (épico [#160](https://github.com/cbn-go/portal-cbngo-admin/issues/160)).
 
 ## Recursos
 
-| Recurso | Nome padrão |
-|---|---|
-| Resource group | `rg-cbngo-stg-wus2` |
-| App Service Plan | `asp-cbngo-stg-wus2` (Linux B1) |
-| Web App | `app-cbngo-admin-stg-wus2` (PHP 8.3) |
-| MySQL Flexible | `mysql-cbngo-stg-wus2` (Burstable B1ms, 32 GB, backup LRS 7 dias) |
-| Storage + container | `stcbngo…` + `media` |
-| Budget (subscription) | `budget-cbngo-annual` (US$ 2.000 / ano) |
+| Recurso | Staging | Produção |
+|---|---|---|
+| Resource group | `rg-cbngo-stg-wus2` | `rg-cbngo-prd-wus2` |
+| App Service Plan | `asp-cbngo-stg-wus2` (Linux B1) | `asp-cbngo-prd-wus2` |
+| Web App | `app-cbngo-admin-stg-wus2` | `app-cbngo-admin-prd-wus2` |
+| MySQL Flexible | `mysql-cbngo-stg-wus2` | `mysql-cbngo-prd-wus2` |
+| Storage + container | `stcbngo…` + `media` | `stcbngo…` + `media` |
+| Front Door (mídia) | — | `afd-cbngo-prd` |
+| Budget (subscription) | `budget-cbngo-annual` (US$ 2.000 / ano) | (mesmo) |
 
 Região: **West US 2** (a subscription retornou `ProvisionNotSupportedForRegion` para MySQL Flexible em East US; preços US comparáveis).
 
@@ -25,13 +26,15 @@ az bicep install
 
 Providers necessários: `Microsoft.Web`, `Microsoft.DBforMySQL`, `Microsoft.Storage`, `Microsoft.Consumption`.
 
-## Deploy staging
-
-Na raiz do repositório (PowerShell):
+## Deploy staging / produção
 
 ```powershell
 .\scripts\azure-provision-stg.ps1
+.\scripts\azure-provision-prd.ps1   # #172
+.\scripts\azure-prd-cdn.ps1         # Front Door Standard → Blob media
 ```
+
+Params: `main.bicepparam` (stg) · `main.prd.bicepparam` (prd). Cutover: [docs/azure-cutover-production.md](../../docs/azure-cutover-production.md).
 
 Ou manualmente:
 
@@ -66,6 +69,6 @@ az deployment sub create `
 
 ## Fora deste pacote
 
-Deploy do Laravel (#170), migração Hostinger (#171), DNS (#172), Insights/runbook (#173).
+Insights/runbook (#173).
 
-Documentação operacional: [docs/azure-provisioning.md](../../docs/azure-provisioning.md).
+Documentação: [azure-provisioning.md](../../docs/azure-provisioning.md) · [azure-cutover-production.md](../../docs/azure-cutover-production.md).

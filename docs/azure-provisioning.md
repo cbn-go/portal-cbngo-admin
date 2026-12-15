@@ -1,29 +1,29 @@
-# Azure provisioning (Cenário 1 / staging)
+# Azure provisioning (Cenário 1)
 
-Issue [#169](https://github.com/cbn-go/portal-cbngo-admin/issues/169) · Épico [#160](https://github.com/cbn-go/portal-cbngo-admin/issues/160).
+Issues [#169](https://github.com/cbn-go/portal-cbngo-admin/issues/169) (stg) · [#172](https://github.com/cbn-go/portal-cbngo-admin/issues/172) (prd) · Épico [#160](https://github.com/cbn-go/portal-cbngo-admin/issues/160).
 
-IaC: [`infra/azure/`](../infra/azure/) · Script: [`scripts/azure-provision-stg.ps1`](../scripts/azure-provision-stg.ps1).
+IaC: [`infra/azure/`](../infra/azure/) · Scripts: [`azure-provision-stg.ps1`](../scripts/azure-provision-stg.ps1), [`azure-provision-prd.ps1`](../scripts/azure-provision-prd.ps1).
 
 ## Premissas
 
-- Staging apenas (`rg-cbngo-stg-wus2`). Produção no cutover (#172).
+- Staging: `rg-cbngo-stg-wus2`. Produção: `rg-cbngo-prd-wus2` (cutover #172).
 - **West US 2** — a subscription retornou `ProvisionNotSupportedForRegion` para MySQL Flexible em East US; SKU Burstable B1ms disponível em `westus2` com preço US comparável.
 - Linux + PHP 8.3 + MySQL 8.0 Flexible Burstable (sem Windows, Front Door Premium, Notification Hubs Standard, DB General Purpose).
 - Secrets em **App Settings** (Key Vault fora deste card).
 
 ## Naming
 
-| Recurso | Nome |
-|---|---|
-| Resource group | `rg-cbngo-stg-wus2` |
-| App Service Plan | `asp-cbngo-stg-wus2` (Basic B1 Linux) |
-| Web App | `app-cbngo-admin-stg-wus2` |
-| Hostname | `app-cbngo-admin-stg-wus2.azurewebsites.net` |
-| MySQL Flexible | `mysql-cbngo-stg-wus2.mysql.database.azure.com` |
-| Database / user | `cbngo` / `cbngo_app` |
-| Storage | `stcbngostgwus2kdtdefk6al` |
-| Blob container | `media` (privado; PDF/imagens — sem vídeo) |
-| Budget | `budget-cbngo-annual` (US$ 2.000 / ano, alertas 50/80/100%) |
+| Recurso | Staging | Produção (#172) |
+|---|---|---|
+| Resource group | `rg-cbngo-stg-wus2` | `rg-cbngo-prd-wus2` |
+| App Service Plan | `asp-cbngo-stg-wus2` | `asp-cbngo-prd-wus2` |
+| Web App | `app-cbngo-admin-stg-wus2` | `app-cbngo-admin-prd-wus2` |
+| Custom domain | — | `painel.cbngo.org.br` |
+| MySQL Flexible | `mysql-cbngo-stg-wus2` | `mysql-cbngo-prd-wus2` |
+| Database / user | `cbngo` / `cbngo_app` | idem |
+| Storage | `stcbngostgwus2kdtdefk6al` | `stcbngoprdwus27zcglbfvtw` |
+| Blob / Front Door | container `media` | `media` + `afd-cbngo-prd` → `media.cbngo.org.br` |
+| Budget | `budget-cbngo-annual` (US$ 2.000 / ano) | (mesmo) |
 
 ## Custo esperado
 

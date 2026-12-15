@@ -1,0 +1,167 @@
+name: Deploy Azure production
+
+# Gatilho restrito (#172): não roda em todo push main.
+# Secrets: AZURE_CREDENTIALS (Contributor no RG prd), AZURE_WEBAPP_PUBLISH_PROFILE_PRD
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "azure-prd-*"
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_sqlite
+          coverage: none
+      - uses: actions/cache@v4
+        with:
+          path: vendor
+          key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
+      - run: composer install --prefer-dist --no-progress --no-interaction
+      - run: composer lint
+      - run: composer phpstan
+
+  tests-mysql:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: cbngo_test
+          MYSQL_ROOT_PASSWORD: password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ppassword"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: cbngo_test
+      DB_USERNAME: root
+      DB_PASSWORD: password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql
+          coverage: none
+      - uses: actions/cache@v4
+        with:
+          path: vendor
+          key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
+      - run: composer install --prefer-dist --no-progress --no-interaction
+      - run: |
+          cp .env.example .env
+          php artisan key:generate
+      - run: php artisan migrate:fresh --seed --force
+      - run: |
+          php artisan migrate:rollback --force
+          php artisan migrate --force
+      - run: composer test
+
+  deploy-azure-prd:
+    needs: [quality, tests-mysql]
+    runs-on: ubuntu-latest
+    env:
+      AZURE_WEBAPP_NAME: app-cbngo-admin-prd-wus2
+      AZURE_RESOURCE_GROUP: rg-cbngo-prd-wus2
+      AZURE_MYSQL_SERVER: mysql-cbngo-prd-wus2
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql
+          coverage: none
+          tools: composer
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - uses: actions/cache@v4
+        with:
+          path: vendor
+          key: ${{ runner.os }}-composer-prod-${{ hashFiles('composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-prod-
+
+      - name: Install PHP dependencies
+        run: |
+          cp .env.example .env
+          composer install --no-dev --optimize-autoloader --prefer-dist --no-progress --no-interaction --no-scripts
+          php artisan key:generate --force
+          rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
+          php artisan package:discover --ansi
+          php artisan filament:upgrade
+
+      - name: Build frontend assets
+        run: |
+          npm ci
+          npm run build
+
+      - name: Package deploy zip
+        run: |
+          chmod +x scripts/azure-post-deploy.sh scripts/azure-stg-db-task.sh deploy/azure/startup.sh
+          zip -r deploy-azure-prd.zip . \
+            -x ".git/*" \
+            -x ".github/*" \
+            -x "node_modules/*" \
+            -x "tests/*" \
+            -x ".env" \
+            -x ".env.*" \
+            -x "deploy-azure-prd.zip" \
+            -x "database/database.sqlite" \
+            -x "storage/logs/*" \
+            -x "storage/framework/cache/data/*" \
+            -x "public/hot" \
+            -x "public/storage"
+
+      - name: Deploy to Azure Web App (production)
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE_PRD }}
+          package: deploy-azure-prd.zip
+
+      - name: Migrate only (no seeders / no migrate:fresh)
+        run: |
+          chmod +x scripts/azure-stg-db-task.sh
+          ./scripts/azure-stg-db-task.sh "php artisan migrate --force"
+
+      - name: Restart App Service
+        run: az webapp restart --resource-group "$AZURE_RESOURCE_GROUP" --name "$AZURE_WEBAPP_NAME"
+
+      - name: Smoke check /up
+        run: |
+          for i in 1 2 3 4 5 6 7 8; do
+            if curl -fsS -o /dev/null -w "%{http_code}" \
+              "https://${AZURE_WEBAPP_NAME}.azurewebsites.net/up" | grep -q 200; then
+              echo "Health OK"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "Health check failed"
+          curl -v "https://${AZURE_WEBAPP_NAME}.azurewebsites.net/up" || true
+          exit 1

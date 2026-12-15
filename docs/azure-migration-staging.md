@@ -1,6 +1,6 @@
 # Migração Hostinger → Azure staging (#171)
 
-Popula e valida o staging Azure com dump MySQL e mídia da Hostinger. **Produção Hostinger permanece a fonte da verdade** e no ar. Cutover de DNS/TLS e reapontamento do portal público são [#172](https://github.com/cbn-go/portal-cbngo-admin/issues/172).
+Popula e valida o staging Azure com dump MySQL e mídia da Hostinger. Cutover DNS/TLS de produção: [azure-cutover-production.md](azure-cutover-production.md) ([#172](https://github.com/cbn-go/portal-cbngo-admin/issues/172)).
 
 Dependências: [#169](https://github.com/cbn-go/portal-cbngo-admin/issues/169) (provisioning) + [#170](https://github.com/cbn-go/portal-cbngo-admin/issues/170) (deploy).
 
