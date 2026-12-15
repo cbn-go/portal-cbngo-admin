@@ -33,3 +33,7 @@ yarn-error.log
 /storage/app/ormiban/
 /database/data/*.json
 !/database/data/ibge_go_municipios.json
+
+# Livewire JS copied by deploy/azure/startup.sh
+/public/livewire/
+
