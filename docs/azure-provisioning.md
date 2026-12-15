@@ -1,12 +1,12 @@
-# Azure provisioning (Cenário 1 / staging)
+# Azure provisioning (Cenário 1)
 
-Issue [#169](https://github.com/cbn-go/portal-cbngo-admin/issues/169) · Épico [#160](https://github.com/cbn-go/portal-cbngo-admin/issues/160).
+Issues [#169](https://github.com/cbn-go/portal-cbngo-admin/issues/169) (stg) · [#172](https://github.com/cbn-go/portal-cbngo-admin/issues/172) (prd) · Épico [#160](https://github.com/cbn-go/portal-cbngo-admin/issues/160).
 
-IaC: [`infra/azure/`](../infra/azure/) · Script: [`scripts/azure-provision-stg.ps1`](../scripts/azure-provision-stg.ps1).
+IaC: [`infra/azure/`](../infra/azure/) · Scripts: [`azure-provision-stg.ps1`](../scripts/azure-provision-stg.ps1), [`azure-provision-prd.ps1`](../scripts/azure-provision-prd.ps1).
 
 ## Premissas
 
-- Staging apenas (`rg-cbngo-stg-wus2`). Produção no cutover (#172).
+- Staging: `rg-cbngo-stg-wus2`. Produção: `rg-cbngo-prd-wus2` (cutover #172).
 - **West US 2** — a subscription retornou `ProvisionNotSupportedForRegion` para MySQL Flexible em East US; SKU Burstable B1ms disponível em `westus2` com preço US comparável.
 - Linux + PHP 8.3 + MySQL 8.0 Flexible Burstable (sem Windows, Front Door Premium, Notification Hubs Standard, DB General Purpose).
 - Secrets em **App Settings** (Key Vault fora deste card).

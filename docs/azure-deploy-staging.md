@@ -73,7 +73,8 @@ Além de `DB_*` (#169):
 Startup: `/home/site/wwwroot/deploy/azure/startup.sh` (nginx → `public/`).  
 Trusted proxies: `bootstrap/app.php` → `trustProxies(at: '*')`.
 
-Migração de dados/mídia Hostinger → staging: [azure-migration-staging.md](azure-migration-staging.md) (#171).
+Migração de dados/mídia Hostinger → staging: [azure-migration-staging.md](azure-migration-staging.md) (#171).  
+Cutover produção: [azure-cutover-production.md](azure-cutover-production.md) (#172).
 
 ## Hostinger vs Azure
 
