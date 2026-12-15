@@ -62,13 +62,18 @@ Além de `DB_*` (#169):
 | `APP_DEBUG` | `true` |
 | `APP_URL` | `https://app-cbngo-admin-stg-wus2.azurewebsites.net` |
 | `APP_KEY` | gerado (password manager + App Setting) |
-| `FILESYSTEM_DISK` | `local` (Blob fica para #171) |
+| `FILESYSTEM_DISK` | `local` (PDFs/privados) |
+| `MEDIA_DISK_DRIVER` | `s3` (Blob; ver [azure-migration-staging.md](azure-migration-staging.md)) |
+| `MEDIA_URL` | `https://stcbngostgwus2kdtdefk6al.blob.core.windows.net/media` |
+| `AWS_*` / `AWS_ENDPOINT` | credenciais + endpoint S3-compatible do Storage Account |
 | `MYSQL_ATTR_SSL_CA` | `/etc/ssl/certs/ca-certificates.crt` |
 | `SESSION_DRIVER` / `CACHE_STORE` / `QUEUE_CONNECTION` | `database` |
 | `SCM_DO_BUILD_DURING_DEPLOYMENT` | `false` |
 
 Startup: `/home/site/wwwroot/deploy/azure/startup.sh` (nginx → `public/`).  
 Trusted proxies: `bootstrap/app.php` → `trustProxies(at: '*')`.
+
+Migração de dados/mídia Hostinger → staging: [azure-migration-staging.md](azure-migration-staging.md) (#171).
 
 ## Hostinger vs Azure
 
