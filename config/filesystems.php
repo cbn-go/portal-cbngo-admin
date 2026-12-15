@@ -48,33 +48,62 @@ return [
         ],
 
         /*
-        | Mídia compartilhada com o portal público. Em produção, MEDIA_ROOT aponta
-        | para a pasta servida pelo subdomínio de mídia e MEDIA_URL para esse
-        | subdomínio. Os padrões mantêm o mesmo comportamento do disco "public".
+        | Mídia compartilhada com o portal público. Em produção Hostinger,
+        | MEDIA_ROOT/MEDIA_URL apontam para o subdomínio de mídia (driver local).
+        | No staging Azure (#171), MEDIA_DISK_DRIVER=s3 + endpoint Blob S3-compatible.
         */
-        'media' => [
-            'driver' => 'local',
-            'root' => env('MEDIA_ROOT') ?: storage_path('app/public'),
-            'url' => env('MEDIA_URL') ?: env('APP_URL').'/storage',
-            'visibility' => 'public',
-            'throw' => false,
-            'report' => false,
-        ],
+        'media' => env('MEDIA_DISK_DRIVER', 'local') === 's3'
+            ? [
+                'driver' => 's3',
+                'key' => env('AWS_ACCESS_KEY_ID'),
+                'secret' => env('AWS_SECRET_ACCESS_KEY'),
+                'region' => env('AWS_DEFAULT_REGION', 'westus2'),
+                'bucket' => env('AWS_BUCKET', env('AZURE_STORAGE_CONTAINER', 'media')),
+                'url' => env('MEDIA_URL'),
+                'endpoint' => env('AWS_ENDPOINT'),
+                'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', true),
+                'root' => env('MEDIA_S3_ROOT', ''),
+                'visibility' => 'public',
+                'throw' => false,
+                'report' => false,
+            ]
+            : [
+                'driver' => 'local',
+                'root' => env('MEDIA_ROOT') ?: storage_path('app/public'),
+                'url' => env('MEDIA_URL') ?: env('APP_URL').'/storage',
+                'visibility' => 'public',
+                'throw' => false,
+                'report' => false,
+            ],
 
         /*
-        | Disco dedicado às imagens gerenciadas no módulo "SETEBAN — Site".
-        | Por padrão grava em storage/app/public/seteban (servido em
-        | {APP_URL}/storage/seteban/...) e pode apontar para SETEBAN_MEDIA_ROOT
-        | e SETEBAN_MEDIA_URL em produção sem alterar código.
+        | Disco dedicado às imagens do módulo "SETEBAN — Site".
+        | Default local (storage/app/public/seteban). No staging Azure, use o
+        | mesmo driver S3/Blob do disco media com prefixo seteban/ (env).
         */
-        'seteban' => [
-            'driver' => 'local',
-            'root' => env('SETEBAN_MEDIA_ROOT') ?: storage_path('app/public/seteban'),
-            'url' => rtrim((string) (env('SETEBAN_MEDIA_URL') ?: env('APP_URL').'/storage/seteban'), '/'),
-            'visibility' => 'public',
-            'throw' => false,
-            'report' => false,
-        ],
+        'seteban' => env('SETEBAN_DISK_DRIVER', env('MEDIA_DISK_DRIVER', 'local')) === 's3'
+            ? [
+                'driver' => 's3',
+                'key' => env('AWS_ACCESS_KEY_ID'),
+                'secret' => env('AWS_SECRET_ACCESS_KEY'),
+                'region' => env('AWS_DEFAULT_REGION', 'westus2'),
+                'bucket' => env('AWS_BUCKET', env('AZURE_STORAGE_CONTAINER', 'media')),
+                'url' => env('SETEBAN_MEDIA_URL') ?: rtrim((string) env('MEDIA_URL'), '/').'/seteban',
+                'endpoint' => env('AWS_ENDPOINT'),
+                'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', true),
+                'root' => env('SETEBAN_S3_ROOT', 'seteban'),
+                'visibility' => 'public',
+                'throw' => false,
+                'report' => false,
+            ]
+            : [
+                'driver' => 'local',
+                'root' => env('SETEBAN_MEDIA_ROOT') ?: storage_path('app/public/seteban'),
+                'url' => rtrim((string) (env('SETEBAN_MEDIA_URL') ?: env('APP_URL').'/storage/seteban'), '/'),
+                'visibility' => 'public',
+                'throw' => false,
+                'report' => false,
+            ],
 
         's3' => [
             'driver' => 's3',
