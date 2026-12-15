@@ -70,8 +70,8 @@ Ver detalhes em [`infra/azure/README.md`](../infra/azure/README.md).
 | #170 | Deploy do Laravel no App Service (staging) — ver [azure-deploy-staging.md](azure-deploy-staging.md) |
 | #171 | Migração de dados/arquivos Hostinger → Azure — ver [azure-migration-staging.md](azure-migration-staging.md) |
 | #172 | DNS, TLS e cutover de produção |
-| #173 | Monitoramento, alertas operacionais e runbook |
+| #173 | Monitoramento, alertas e runbook — ver [azure-runbook.md](azure-runbook.md) · `.\scripts\azure-prd-monitoring.ps1` |
 
-Produção continua na Hostinger até #172 — ver [deploy-producao.md](deploy-producao.md).
+Produção: [azure-cutover-production.md](azure-cutover-production.md). Ops: [azure-runbook.md](azure-runbook.md).
 
 > **Nota:** `FILESYSTEM_DISK` no staging permanece `local` (privados). Mídia pública usa `MEDIA_DISK_DRIVER=s3` + Blob (`AZURE_STORAGE_*` / `AWS_*`) conforme #171.

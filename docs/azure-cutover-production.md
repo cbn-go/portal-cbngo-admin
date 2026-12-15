@@ -111,3 +111,7 @@ Scripts auxiliares:
 ## Relação com Hostinger deploy
 
 Enquanto o cutover não estiver estável, o job `deploy` (Hostinger) em `ci.yml` ainda pode rodar em `main`. Após observação, desative o deploy Hostinger do painel e use só `deploy-azure-prd`.
+
+## Pós-cutover — monitoramento (#173)
+
+Após o painel estável em Azure: `.\scripts\azure-prd-monitoring.ps1` e runbook [azure-runbook.md](azure-runbook.md) (contatos, escala B1→B2, incidente `/up`, budget).
