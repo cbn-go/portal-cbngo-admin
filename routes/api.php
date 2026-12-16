@@ -3,19 +3,28 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\EventAnnouncementController;
 use App\Http\Controllers\Api\ModuleController;
 use App\Http\Controllers\Api\PasskeyAuthController;
 use App\Http\Controllers\Api\PasskeyManagementController;
+use App\Http\Controllers\Api\PublicEventController;
 use App\Http\Controllers\Api\SessionController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware('throttle:api')->get('/health', static function (): JsonResponse {
-    return response()->json([
-        'ok' => true,
-        'status' => 'ok',
-    ]);
-})->name('api.health');
+Route::middleware('throttle:api')->group(function (): void {
+    Route::get('/health', static function (): JsonResponse {
+        return response()->json([
+            'ok' => true,
+            'status' => 'ok',
+        ]);
+    })->name('api.health');
+
+    Route::prefix('public')->group(function (): void {
+        Route::get('/events', [PublicEventController::class, 'index'])->name('api.public.events.index');
+        Route::get('/events/{slug}', [PublicEventController::class, 'show'])->name('api.public.events.show');
+    });
+});
 
 Route::prefix('auth')->group(function (): void {
     Route::post('/login', [AuthController::class, 'login'])
@@ -59,4 +68,12 @@ Route::middleware(['auth:sanctum', 'api.active', 'throttle:api'])->group(functio
     Route::get('/passkeys', [PasskeyManagementController::class, 'index'])->name('api.passkeys.index');
     Route::patch('/passkeys/{passkey}', [PasskeyManagementController::class, 'update'])->name('api.passkeys.update');
     Route::delete('/passkeys/{passkey}', [PasskeyManagementController::class, 'destroy'])->name('api.passkeys.destroy');
+
+    Route::get('/events', [EventAnnouncementController::class, 'index'])->name('api.events.index');
+    Route::post('/events', [EventAnnouncementController::class, 'store'])->name('api.events.store');
+    Route::get('/events/{event}', [EventAnnouncementController::class, 'show'])->name('api.events.show');
+    Route::patch('/events/{event}', [EventAnnouncementController::class, 'update'])->name('api.events.update');
+    Route::delete('/events/{event}', [EventAnnouncementController::class, 'destroy'])->name('api.events.destroy');
+    Route::post('/events/{event}/publish', [EventAnnouncementController::class, 'publish'])->name('api.events.publish');
+    Route::post('/events/{event}/archive', [EventAnnouncementController::class, 'archive'])->name('api.events.archive');
 });

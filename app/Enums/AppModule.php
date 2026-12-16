@@ -7,6 +7,7 @@ namespace App\Enums;
 use App\Models\Article;
 use App\Models\Church;
 use App\Models\Document;
+use App\Models\EventAnnouncement;
 use App\Models\JubanReport;
 use App\Models\JubanTransaction;
 use App\Models\Minister;
@@ -73,9 +74,12 @@ enum AppModule: string
                     $actions[] = 'reports.create';
                 }
             })(),
-            self::EVENTOS => (function () use ($user, &$actions): void {
+            self::EVENTOS => (function () use ($gate, $user, &$actions): void {
                 if ($user->role->hasAdminPanelAccess()) {
                     $actions[] = 'events.view';
+                }
+                if ($gate->allows('create', EventAnnouncement::class)) {
+                    $actions[] = 'events.create';
                 }
             })(),
             self::IGREJAS => (function () use ($gate, &$actions): void {
