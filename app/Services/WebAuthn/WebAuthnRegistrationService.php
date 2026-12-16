@@ -5,6 +5,7 @@ namespace App\Services\WebAuthn;
 use App\Models\Passkey;
 use App\Models\User;
 use App\Services\WebAuthn\Exceptions\WebAuthnCeremonyException;
+use App\Support\WebAuthnConfig;
 use Cose\Algorithm\Manager;
 use Cose\Algorithm\Signature\ECDSA\ES256;
 use Cose\Algorithm\Signature\RSA\RS256;
@@ -27,9 +28,8 @@ class WebAuthnRegistrationService
      */
     public function generateCreationOptions(User $user): array
     {
-        $appUrl = (string) config('app.url', 'http://localhost');
-        $rpId = (string) (parse_url($appUrl, PHP_URL_HOST) ?? 'localhost');
-        $rpName = (string) config('app.name', 'CBN-GO');
+        $rpId = WebAuthnConfig::rpId();
+        $rpName = WebAuthnConfig::rpName();
 
         $rawChallenge = random_bytes(32);
         $challenge = Base64UrlSafe::encodeUnpadded($rawChallenge);
@@ -53,7 +53,7 @@ class WebAuthnRegistrationService
             ],
             'user' => [
                 'id' => Base64UrlSafe::encodeUnpadded((string) $user->id),
-                'name' => $user->email,
+                'name' => $user->email ?: ($user->cpf ?: (string) $user->id),
                 'displayName' => $user->name,
             ],
             'challenge' => $challenge,
@@ -106,12 +106,10 @@ class WebAuthnRegistrationService
             throw new WebAuthnCeremonyException('Challenge não confere ou expirou.');
         }
 
-        // 3. Validação estrita de Origem
-        $appUrl = (string) config('app.url', 'http://localhost');
-        $expectedOrigin = rtrim($appUrl, '/');
+        // 3. Validação estrita de Origem (APP_URL + WEBAUTHN_ALLOWED_ORIGINS)
         $receivedOrigin = rtrim($clientData->origin, '/');
 
-        if ($receivedOrigin !== $expectedOrigin) {
+        if (! WebAuthnConfig::isOriginAllowed($receivedOrigin)) {
             throw new WebAuthnCeremonyException("Origem não autorizada: {$receivedOrigin}");
         }
 
@@ -136,7 +134,7 @@ class WebAuthnRegistrationService
         $authData = $attestationObject->authData;
 
         // 5. Validação de RP ID Hash
-        $expectedRpId = (string) (parse_url($appUrl, PHP_URL_HOST) ?? 'localhost');
+        $expectedRpId = WebAuthnConfig::rpId();
         $expectedRpIdHash = hash('sha256', $expectedRpId, true);
 
         if (! hash_equals($expectedRpIdHash, $authData->rpIdHash)) {

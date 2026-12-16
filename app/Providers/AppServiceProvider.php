@@ -154,6 +154,16 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        RateLimiter::for('api-passkey-login', function (Request $request): Limit {
+            $tooManyAttempts = static fn (Request $req, array $headers): JsonResponse => response()->json([
+                'message' => 'Muitas tentativas de login. Tente novamente em instantes.',
+            ], 429, $headers);
+
+            return Limit::perMinute(20)
+                ->by('passkey-ip:'.$request->ip())
+                ->response($tooManyAttempts);
+        });
+
         RateLimiter::for('api', function (Request $request): Limit {
             $userId = $request->user()?->getAuthIdentifier();
             $key = $userId !== null ? 'user:'.$userId : 'ip:'.$request->ip();
