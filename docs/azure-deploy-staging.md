@@ -34,7 +34,7 @@ Disparo: push/`workflow_dispatch` em `main`.
 
 [`.github/workflows/azure-stg-scheduler.yml`](../.github/workflows/azure-stg-scheduler.yml) — cron horário → `php artisan schedule:run` no runner (mesma estratégia de firewall).
 
-**Queue worker:** não necessário agora (sem jobs `ShouldQueue` no código).
+**Queue worker:** [`.github/workflows/azure-stg-queue.yml`](../.github/workflows/azure-stg-queue.yml) — cron a cada 5 min → `php artisan queue:work --stop-when-empty --max-time=240` (jobs `ShouldQueue`, ex.: push #183).
 
 ## Secrets GitHub
 
@@ -68,6 +68,11 @@ Além de `DB_*` (#169):
 | `AWS_*` / `AWS_ENDPOINT` | credenciais + endpoint S3-compatible do Storage Account |
 | `MYSQL_ATTR_SSL_CA` | `/etc/ssl/certs/ca-certificates.crt` |
 | `SESSION_DRIVER` / `CACHE_STORE` / `QUEUE_CONNECTION` | `database` |
+| `PUSH_ENABLED` | `true` em staging quando FCM estiver pronto; senão `false` |
+| `PUSH_DRIVER` | `log` (dev) ou `fcm` |
+| `FCM_CREDENTIALS` | JSON da service account Firebase (preferir base64) ou path |
+| `FCM_PROJECT_ID` | ID do projeto Firebase (se não vier no JSON) |
+| `PUSH_DEEP_LINK_BASE` | `cbngo://eventos` |
 | `SCM_DO_BUILD_DURING_DEPLOYMENT` | `false` |
 
 Startup: `/home/site/wwwroot/deploy/azure/startup.sh` (nginx → `public/`).  
@@ -92,5 +97,6 @@ Cutover produção: [azure-cutover-production.md](azure-cutover-production.md) (
 | Deploy código staging (GitHub Actions) | Job `deploy-azure-stg` |
 | App Settings DB / APP_KEY / filesystem | Configurados no Web App |
 | migrate + caches/seed | Runner + restart; seeders idempotentes |
-| Scheduler documentado/ativo | `azure-stg-scheduler.yml`; queue N/A |
+| Scheduler documentado/ativo | `azure-stg-scheduler.yml` |
+| Queue worker | `azure-stg-queue.yml` (push #183) |
 | `/up` 200 | Smoke no job + URL acima |

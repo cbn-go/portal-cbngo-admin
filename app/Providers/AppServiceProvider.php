@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Events\EventAnnouncementPublished;
+use App\Listeners\EnqueueEventAnnouncementPush;
 use App\Models\Article;
 use App\Models\Banner;
 use App\Models\BoardMember;
@@ -51,6 +53,9 @@ use App\Policies\SetebanValorPolicy;
 use App\Policies\SocialProjectPolicy;
 use App\Policies\UserPolicy;
 use App\Services\Ormiban\MinisterDemographics;
+use App\Services\Push\FcmPushSender;
+use App\Services\Push\LogPushSender;
+use App\Services\Push\PushSender;
 use App\Services\Strategy\StateIndicatorService;
 use App\Support\AppAbilities;
 use App\Support\SetebanSitePermissions;
@@ -62,6 +67,7 @@ use Filament\Support\Facades\FilamentAsset;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -82,6 +88,13 @@ class AppServiceProvider extends ServiceProvider
         // Indicadores lidos uma vez por requisição nas telas do Painel de Estratégia.
         $this->app->scoped(StateIndicatorService::class);
         $this->app->scoped(MinisterDemographics::class);
+
+        $this->app->bind(PushSender::class, function (): PushSender {
+            return match ((string) config('push.driver', 'log')) {
+                'fcm' => new FcmPushSender,
+                default => new LogPushSender,
+            };
+        });
     }
 
     /**
@@ -89,6 +102,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(EventAnnouncementPublished::class, EnqueueEventAnnouncementPush::class);
+
         Gate::policy(Article::class, ArticlePolicy::class);
         Gate::policy(Banner::class, BannerPolicy::class);
         Gate::policy(BoardMember::class, BoardMemberPolicy::class);

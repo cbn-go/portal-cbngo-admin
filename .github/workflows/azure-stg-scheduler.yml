@@ -1,7 +1,7 @@
 name: Azure staging scheduler
 
 # Plano B1 sem Always On: schedule Laravel (strategy:sync-*) via runner + MySQL.
-# Kudu não tem php neste stack. Sem queue worker contínuo (não há ShouldQueue).
+# Kudu não tem php neste stack. Queue worker: azure-stg-queue.yml (#183).
 
 on:
   schedule:
