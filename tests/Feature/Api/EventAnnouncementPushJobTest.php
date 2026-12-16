@@ -89,7 +89,7 @@ test('push job sends only to audience tokens and logs failures with invalidation
         'published_at' => now(),
     ]);
 
-    $this->app->instance(PushSender::class, new class implements PushSender
+    app()->instance(PushSender::class, new class implements PushSender
     {
         public function send(string $deviceToken, PushMessage $message): PushSendResult
         {
