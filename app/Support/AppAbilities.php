@@ -4,12 +4,62 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Enums\AppModule;
+use App\Models\Article;
+use App\Models\Church;
+use App\Models\Document;
+use App\Models\JubanReport;
+use App\Models\JubanTransaction;
+use App\Models\Minister;
+use App\Models\News;
+use App\Models\Notice;
 use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 
 final class AppAbilities
 {
     /**
+     * Catálogo completo de abilities reconhecidas pela API e shell do App CBN-GO.
+     *
+     * @var list<string>
+     */
+    public const ALL = [
+        'juban:treasury.manage',
+        'juban:treasury.view',
+        'module:documentos',
+        'module:eventos',
+        'module:financeiro',
+        'module:igrejas',
+        'module:pastores',
+        'module:site',
+        'panel:admin',
+        'panel:conselho-fiscal',
+        'panel:juban',
+        'panel:ormiban',
+        'panel:portal',
+        'seteban:inscricoes.view',
+        'seteban:site.manage',
+        'strategy:view',
+    ];
+
+    /**
+     * Registra um Gate nomeado para cada ability do catálogo, usando a mesma regra de `forUser()`.
+     */
+    public static function registerGates(): void
+    {
+        foreach (self::ALL as $ability) {
+            Gate::define($ability, static fn (User $user): bool => self::has($user, $ability));
+        }
+    }
+
+    public static function has(User $user, string $ability): bool
+    {
+        return in_array($ability, self::forUser($user), true);
+    }
+
+    /**
      * Resolve a lista ordenada e única de abilities do usuário para o shell e API do App CBN-GO.
+     * Os módulos de alto nível derivam diretamente das Laravel Policies via Gate.
      *
      * @return list<string>
      */
@@ -20,33 +70,37 @@ final class AppAbilities
         }
 
         $role = $user->role;
+        $gate = Gate::forUser($user);
         $abilities = [];
 
-        // Módulos de alto nível do shell (alinhados a packages/app-core/src/modules.ts)
-        if ($role->canViewJubanTreasury() || $role->isFiscalCouncil()) {
-            $abilities[] = 'module:financeiro';
+        // Módulos de alto nível do shell (alinhados às Laravel Policies e a packages/app-core/src/modules.ts)
+        if ($gate->allows('viewAny', JubanTransaction::class) || $gate->allows('viewAny', JubanReport::class)) {
+            $abilities[] = AppModule::FINANCEIRO->ability();
         }
 
         if ($role->hasAdminPanelAccess()) {
-            $abilities[] = 'module:eventos';
-            $abilities[] = 'module:pastores';
+            $abilities[] = AppModule::EVENTOS->ability();
         }
 
-        if ($role->hasAdminPanelAccess() || $role->isMinister()) {
-            $abilities[] = 'module:igrejas';
+        if ($gate->allows('viewAny', Church::class)) {
+            $abilities[] = AppModule::IGREJAS->ability();
+        }
+
+        if ($gate->allows('viewAny', Minister::class)) {
+            $abilities[] = AppModule::PASTORES->ability();
         }
 
         if (
-            $role->hasAdminPanelAccess()
-            || $role->isAuthor()
-            || ($role->isChurchRepresentative() && $user->church_id !== null)
+            $gate->allows('viewAny', Article::class)
+            || $gate->allows('viewAny', News::class)
+            || $gate->allows('viewAny', Notice::class)
             || $user->canManageSetebanSite()
         ) {
-            $abilities[] = 'module:site';
+            $abilities[] = AppModule::SITE->ability();
         }
 
-        if ($role->isSuperAdmin()) {
-            $abilities[] = 'module:documentos';
+        if ($gate->allows('viewAny', Document::class)) {
+            $abilities[] = AppModule::DOCUMENTOS->ability();
         }
 
         // Painéis do portal
