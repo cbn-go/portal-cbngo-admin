@@ -51,11 +51,16 @@ use App\Policies\UserPolicy;
 use App\Services\Ormiban\MinisterDemographics;
 use App\Services\Strategy\StateIndicatorService;
 use App\Support\SetebanSitePermissions;
+use App\Support\UserIdentifierResolver;
 use Filament\Support\Assets\AlpineComponent;
 use Filament\Support\Assets\Css;
 use Filament\Support\Assets\Js;
 use Filament\Support\Facades\FilamentAsset;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -125,5 +130,32 @@ class AppServiceProvider extends ServiceProvider
             AlpineComponent::make('passkey-register', resource_path('js/filament/passkey-register.js')),
             AlpineComponent::make('passkey-sign', resource_path('js/filament/passkey-sign.js')),
         ]);
+
+        $this->configureApiRateLimiting();
+    }
+
+    private function configureApiRateLimiting(): void
+    {
+        RateLimiter::for('api-login', function (Request $request): array {
+            $rawIdentifier = (string) ($request->input('identifier') ?? $request->input('email') ?? '');
+            $identifierKey = UserIdentifierResolver::normalizeForRateLimit($rawIdentifier);
+            $ip = (string) $request->ip();
+
+            $tooManyAttempts = static fn (Request $req, array $headers): JsonResponse => response()->json([
+                'message' => 'Muitas tentativas de login. Tente novamente em instantes.',
+            ], 429, $headers);
+
+            return [
+                Limit::perMinute(5)->by($identifierKey.'|'.$ip)->response($tooManyAttempts),
+                Limit::perMinute(20)->by('ip:'.$ip)->response($tooManyAttempts),
+            ];
+        });
+
+        RateLimiter::for('api', function (Request $request): Limit {
+            $userId = $request->user()?->getAuthIdentifier();
+            $key = $userId !== null ? 'user:'.$userId : 'ip:'.$request->ip();
+
+            return Limit::perMinute(60)->by($key);
+        });
     }
 }
