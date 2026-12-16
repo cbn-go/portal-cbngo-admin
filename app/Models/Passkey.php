@@ -6,7 +6,22 @@ use Database\Factories\PasskeyFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property int $id
+ * @property int $user_id
+ * @property string $name
+ * @property string $credential_id
+ * @property string $public_key
+ * @property int $sign_count
+ * @property list<string>|null $transports
+ * @property string|null $aaguid
+ * @property bool $backup_eligible
+ * @property Carbon|null $last_used_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
 class Passkey extends Model
 {
     /** @use HasFactory<PasskeyFactory> */
