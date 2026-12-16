@@ -1,10 +1,13 @@
 <?php
 
+use App\Http\Middleware\EnsureApiAbility;
 use App\Http\Middleware\EnsureApiUserIsActive;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 $basePath = dirname(__DIR__);
 
@@ -20,6 +23,7 @@ $app = Application::configure(basePath: $basePath)
         $middleware->trustProxies(at: '*');
 
         $middleware->alias([
+            'api.ability' => EnsureApiAbility::class,
             'api.active' => EnsureApiUserIsActive::class,
         ]);
     })
@@ -27,6 +31,17 @@ $app = Application::configure(basePath: $basePath)
         $exceptions->shouldRenderJsonWhen(
             static fn (Request $request, Throwable $e): bool => $request->is('api/*') || $request->expectsJson()
         );
+
+        $exceptions->render(static function (AccessDeniedHttpException $e, Request $request): ?JsonResponse {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            return response()->json([
+                'message' => 'Você não tem permissão para acessar este recurso.',
+                'code' => 'forbidden',
+            ], 403);
+        });
     })->create();
 
 if (is_dir($basePath.DIRECTORY_SEPARATOR.'public_html')) {

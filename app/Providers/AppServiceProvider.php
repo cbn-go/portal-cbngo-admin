@@ -50,6 +50,7 @@ use App\Policies\SocialProjectPolicy;
 use App\Policies\UserPolicy;
 use App\Services\Ormiban\MinisterDemographics;
 use App\Services\Strategy\StateIndicatorService;
+use App\Support\AppAbilities;
 use App\Support\SetebanSitePermissions;
 use App\Support\UserIdentifierResolver;
 use Filament\Support\Assets\AlpineComponent;
@@ -120,6 +121,8 @@ class AppServiceProvider extends ServiceProvider
                 );
             }
         }
+
+        AppAbilities::registerGates();
 
         // Mapa do Painel de Estratégia: Leaflet versionado no repositório e
         // carregado só na Visão de Goiás. Publicado em public/ com `filament:assets`.
