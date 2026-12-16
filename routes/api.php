@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DevicePushTokenController;
 use App\Http\Controllers\Api\EventAnnouncementController;
 use App\Http\Controllers\Api\ModuleController;
 use App\Http\Controllers\Api\PasskeyAuthController;
@@ -76,4 +77,7 @@ Route::middleware(['auth:sanctum', 'api.active', 'throttle:api'])->group(functio
     Route::delete('/events/{event}', [EventAnnouncementController::class, 'destroy'])->name('api.events.destroy');
     Route::post('/events/{event}/publish', [EventAnnouncementController::class, 'publish'])->name('api.events.publish');
     Route::post('/events/{event}/archive', [EventAnnouncementController::class, 'archive'])->name('api.events.archive');
+
+    Route::post('/push-devices', [DevicePushTokenController::class, 'store'])->name('api.push-devices.store');
+    Route::delete('/push-devices', [DevicePushTokenController::class, 'destroy'])->name('api.push-devices.destroy');
 });

@@ -34,7 +34,8 @@ GitHub secrets:
 
 Deploy: workflow [`deploy-azure-prd.yml`](../.github/workflows/deploy-azure-prd.yml) (`workflow_dispatch` ou tag `azure-prd-*`). Pós-deploy: **somente** `migrate --force` (sem seed / sem `migrate:fresh`).
 
-Scheduler: [`azure-prd-scheduler.yml`](../.github/workflows/azure-prd-scheduler.yml).
+Scheduler: [`azure-prd-scheduler.yml`](../.github/workflows/azure-prd-scheduler.yml).  
+Queue worker (push #183): [`azure-prd-queue.yml`](../.github/workflows/azure-prd-queue.yml). App Settings `PUSH_*` / `FCM_*` iguais ao [staging](azure-deploy-staging.md) com `PUSH_DRIVER=fcm` quando as credenciais Firebase estiverem no prd.
 
 ## DNS (MCP Hostinger)
 

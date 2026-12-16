@@ -137,6 +137,14 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
     }
 
     /**
+     * @return HasMany<DevicePushToken, $this>
+     */
+    public function devicePushTokens(): HasMany
+    {
+        return $this->hasMany(DevicePushToken::class);
+    }
+
+    /**
      * @return HasMany<FiscalCouncilMember, $this>
      */
     public function fiscalCouncilMembers(): HasMany
