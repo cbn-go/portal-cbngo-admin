@@ -117,6 +117,25 @@ class EventAnnouncement extends Model
         });
     }
 
+    public function resolveRouteBinding($value, $field = null): ?Model
+    {
+        if ($field !== null) {
+            return parent::resolveRouteBinding($value, $field);
+        }
+
+        $raw = (string) $value;
+
+        if (ctype_digit($raw)) {
+            return $this->whereKey((int) $raw)->first();
+        }
+
+        if (Str::isUuid($raw)) {
+            return $this->where('uuid', $raw)->first();
+        }
+
+        return $this->where('slug', $raw)->first();
+    }
+
     public static function generateUniqueSlug(string $title, ?int $ignoreId = null): string
     {
         $base = Str::slug($title);

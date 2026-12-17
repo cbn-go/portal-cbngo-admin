@@ -145,6 +145,27 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
     }
 
     /**
+     * @return HasOne<UserNotificationPreference, $this>
+     */
+    public function notificationPreference(): HasOne
+    {
+        return $this->hasOne(UserNotificationPreference::class);
+    }
+
+    public function allowsPushFor(EventAnnouncement $event): bool
+    {
+        $preference = $this->relationLoaded('notificationPreference')
+            ? $this->getRelation('notificationPreference')
+            : $this->notificationPreference()->first();
+
+        if (! $preference instanceof UserNotificationPreference) {
+            return true;
+        }
+
+        return $preference->allowsEvent($event);
+    }
+
+    /**
      * @return HasMany<FiscalCouncilMember, $this>
      */
     public function fiscalCouncilMembers(): HasMany

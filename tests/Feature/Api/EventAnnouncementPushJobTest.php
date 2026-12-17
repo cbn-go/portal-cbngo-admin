@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Enums\EventAnnouncementDepartment;
+use App\Enums\EventAnnouncementKind;
 use App\Enums\EventAnnouncementStatus;
 use App\Enums\PushDeliveryStatus;
 use App\Enums\UserRole;
@@ -11,6 +13,7 @@ use App\Models\DevicePushToken;
 use App\Models\EventAnnouncement;
 use App\Models\PushDeliveryLog;
 use App\Models\User;
+use App\Models\UserNotificationPreference;
 use App\Services\Push\PushMessage;
 use App\Services\Push\PushSender;
 use App\Services\Push\PushSendResult;
@@ -123,4 +126,93 @@ test('listener does not enqueue when push is disabled', function (): void {
     EventAnnouncementPublished::dispatch($event);
 
     Queue::assertNothingPushed();
+});
+
+test('push job respects user notification preferences for master toggle, kind, and department', function (): void {
+    Config::set('push.enabled', true);
+    Config::set('push.driver', 'log');
+
+    $defaultUser = User::factory()->create(['is_active' => true, 'role' => UserRole::MINISTER]);
+    $matchingPrefUser = User::factory()->create(['is_active' => true, 'role' => UserRole::MINISTER]);
+    $pushDisabledUser = User::factory()->create(['is_active' => true, 'role' => UserRole::MINISTER]);
+    $kindDisabledUser = User::factory()->create(['is_active' => true, 'role' => UserRole::MINISTER]);
+    $deptDisabledUser = User::factory()->create(['is_active' => true, 'role' => UserRole::MINISTER]);
+
+    UserNotificationPreference::query()->create([
+        'user_id' => $matchingPrefUser->id,
+        'push_enabled' => true,
+        'enabled_kinds' => [EventAnnouncementKind::EVENT->value],
+        'enabled_departments' => [EventAnnouncementDepartment::ORMIBAN->value],
+    ]);
+
+    UserNotificationPreference::query()->create([
+        'user_id' => $pushDisabledUser->id,
+        'push_enabled' => false,
+        'enabled_kinds' => [EventAnnouncementKind::EVENT->value],
+        'enabled_departments' => [EventAnnouncementDepartment::ORMIBAN->value],
+    ]);
+
+    UserNotificationPreference::query()->create([
+        'user_id' => $kindDisabledUser->id,
+        'push_enabled' => true,
+        'enabled_kinds' => [EventAnnouncementKind::ANNOUNCEMENT->value],
+        'enabled_departments' => [EventAnnouncementDepartment::ORMIBAN->value],
+    ]);
+
+    UserNotificationPreference::query()->create([
+        'user_id' => $deptDisabledUser->id,
+        'push_enabled' => true,
+        'enabled_kinds' => [EventAnnouncementKind::EVENT->value],
+        'enabled_departments' => [EventAnnouncementDepartment::CONVENCAO->value],
+    ]);
+
+    $devices = [];
+    foreach ([
+        'default' => $defaultUser,
+        'matching' => $matchingPrefUser,
+        'push_off' => $pushDisabledUser,
+        'kind_off' => $kindDisabledUser,
+        'dept_off' => $deptDisabledUser,
+    ] as $key => $user) {
+        $token = str_pad("tok-{$key}-", 40, 'x');
+        $devices[$key] = DevicePushToken::query()->create([
+            'user_id' => $user->id,
+            'platform' => 'android',
+            'token' => $token,
+            'token_hash' => DevicePushToken::hashToken($token),
+            'device_key' => $key,
+            'last_seen_at' => now(),
+        ]);
+    }
+
+    $event = EventAnnouncement::factory()->create([
+        'kind' => EventAnnouncementKind::EVENT,
+        'department' => EventAnnouncementDepartment::ORMIBAN,
+        'status' => EventAnnouncementStatus::PUBLISHED,
+        'audience_roles' => [UserRole::MINISTER->value],
+        'audience_departments' => null,
+        'published_at' => now(),
+    ]);
+
+    $fakeSender = new class implements PushSender
+    {
+        /** @var list<string> */
+        public array $sentTokens = [];
+
+        public function send(string $deviceToken, PushMessage $message): PushSendResult
+        {
+            $this->sentTokens[] = $deviceToken;
+
+            return PushSendResult::success('fake');
+        }
+    };
+    app()->instance(PushSender::class, $fakeSender);
+
+    (new SendEventAnnouncementPushJob($event->id))->handle($fakeSender);
+
+    expect($fakeSender->sentTokens)->toBe([
+        $devices['default']->token,
+        $devices['matching']->token,
+    ]);
+    expect(PushDeliveryLog::query()->where('event_announcement_id', $event->id)->count())->toBe(2);
 });

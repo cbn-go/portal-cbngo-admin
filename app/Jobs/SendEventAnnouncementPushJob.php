@@ -60,10 +60,11 @@ class SendEventAnnouncementPushJob implements ShouldQueue
 
         User::query()
             ->where('is_active', true)
+            ->with('notificationPreference')
             ->orderBy('id')
             ->chunkById(200, function (Collection $users) use ($event, $sender, $message, $payloadSummary): void {
                 $matchedIds = $users
-                    ->filter(fn (User $user): bool => $event->matchesAudience($user))
+                    ->filter(fn (User $user): bool => $event->matchesAudience($user) && $user->allowsPushFor($event))
                     ->pluck('id')
                     ->all();
 
