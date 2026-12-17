@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DevicePushTokenController;
 use App\Http\Controllers\Api\EventAnnouncementController;
 use App\Http\Controllers\Api\ModuleController;
+use App\Http\Controllers\Api\NotificationPreferenceController;
 use App\Http\Controllers\Api\PasskeyAuthController;
 use App\Http\Controllers\Api\PasskeyManagementController;
 use App\Http\Controllers\Api\PublicEventController;
@@ -80,4 +81,7 @@ Route::middleware(['auth:sanctum', 'api.active', 'throttle:api'])->group(functio
 
     Route::post('/push-devices', [DevicePushTokenController::class, 'store'])->name('api.push-devices.store');
     Route::delete('/push-devices', [DevicePushTokenController::class, 'destroy'])->name('api.push-devices.destroy');
+
+    Route::get('/notification-preferences', [NotificationPreferenceController::class, 'show'])->name('api.notification-preferences.show');
+    Route::put('/notification-preferences', [NotificationPreferenceController::class, 'update'])->name('api.notification-preferences.update');
 });
