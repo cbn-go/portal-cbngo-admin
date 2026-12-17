@@ -69,6 +69,14 @@ export_setting DB_PASSWORD
 export_setting DB_PORT
 export_setting DB_CONNECTION
 
+# Push / FCM (#183/#185): sem isto o queue:work no runner herda .env.example
+# (PUSH_ENABLED=false) e SendEventAnnouncementPushJob sai sem enviar nem logar.
+export_setting PUSH_ENABLED
+export_setting PUSH_DRIVER
+export_setting PUSH_DEEP_LINK_BASE
+export_setting FCM_PROJECT_ID
+export_setting FCM_CREDENTIALS
+
 export APP_ENV="${APP_ENV:-staging}"
 export APP_DEBUG="${APP_DEBUG:-true}"
 export SESSION_DRIVER="${SESSION_DRIVER:-database}"
