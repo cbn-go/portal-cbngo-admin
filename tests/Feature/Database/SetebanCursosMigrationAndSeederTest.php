@@ -176,9 +176,19 @@ class SetebanCursosMigrationAndSeederTest extends TestCase
         $curso->update(['duracao' => '4 anos (8 semestres)']);
         $this->seed(SetebanCursoSeeder::class);
 
-        $this->assertDatabaseCount('seteban_cursos', 1);
+        $this->assertDatabaseCount('seteban_cursos', 2);
         $this->assertDatabaseCount('seteban_disciplinas', 37);
         $this->assertSame('4 anos (8 semestres)', $curso->fresh()?->duracao);
+
+        /** @var SetebanCurso $basica */
+        $basica = SetebanCurso::query()->where('slug', 'teologia-basica')->firstOrFail();
+        $this->assertSame('Teologia Básica', $basica->nome);
+        $this->assertSame('Presencial', $basica->modalidade);
+        $this->assertSame('2 anos', $basica->duracao);
+        $this->assertFalse($basica->inclui_projeto_final);
+        $this->assertFalse($basica->exibir_valores_site);
+        $this->assertSame(['renovo', 'filadelfia'], $basica->unidades()->ordenadas()->pluck('slug')->all());
+        $this->assertSame(0, $basica->disciplinas()->count());
     }
 
     private function runMigrationMethod(string $relativePath, string $method): void

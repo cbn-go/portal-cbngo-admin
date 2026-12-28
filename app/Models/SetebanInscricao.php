@@ -117,6 +117,10 @@ class SetebanInscricao extends Model
 
     public static function unidadeLabel(string $slug): string
     {
+        if ($slug === '') {
+            return 'EAD';
+        }
+
         return self::unidadeOptions()[$slug] ?? $slug;
     }
 

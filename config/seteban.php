@@ -25,6 +25,7 @@ return [
     */
     'cursos' => [
         'bacharel-livre-em-teologia' => 'Bacharel Livre em Teologia',
+        'teologia-basica' => 'Teologia Básica',
     ],
 
     /*

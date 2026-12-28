@@ -71,8 +71,10 @@ class SetebanInscricaoTest extends TestCase
 
         $this->assertSame([
             'bacharel-livre-em-teologia' => 'Bacharel Livre em Teologia',
+            'teologia-basica' => 'Teologia Básica',
         ], $cursos);
 
+        $this->assertSame('EAD', SetebanInscricao::unidadeLabel(''));
         $this->assertSame('Sede — Goiânia', SetebanInscricao::unidadeLabel('sede'));
         $this->assertSame('nova-extensao', SetebanInscricao::unidadeLabel('nova-extensao'));
         $this->assertSame('Bacharel Livre em Teologia', SetebanInscricao::cursoLabel('bacharel-livre-em-teologia'));

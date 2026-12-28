@@ -50,6 +50,8 @@ class SetebanCursoSeeder extends Seeder
             $curso->unidades()->sync($unidadeIds);
         }
 
+        $this->seedTeologiaBasica();
+
         if ($curso->disciplinas()->exists()) {
             return;
         }
@@ -106,6 +108,36 @@ class SetebanCursoSeeder extends Seeder
                 'carga_horaria' => $tipo === SetebanDisciplinaTipo::DISCIPLINA ? 32 : null,
                 'ementa' => null,
             ]);
+        }
+    }
+
+    private function seedTeologiaBasica(): void
+    {
+        $curso = SetebanCurso::query()->firstOrCreate(
+            ['slug' => 'teologia-basica'],
+            [
+                'nome' => 'Teologia Básica',
+                'tipo' => 'Curso Livre',
+                'modalidade' => 'Presencial',
+                'duracao' => '2 anos',
+                'carga_horaria_total' => null,
+                'objetivo' => 'Teologia Básica nas extensões Renovo e Filadélfia: 12 matérias em 2 anos.',
+                'publico' => null,
+                'requisitos_admissao' => null,
+                'inclui_projeto_final' => false,
+                'ordem' => 2,
+                'ativo' => true,
+                'exibir_valores_site' => false,
+            ],
+        );
+
+        $unidadeIds = SetebanUnidade::query()
+            ->whereIn('slug', ['renovo', 'filadelfia'])
+            ->pluck('id')
+            ->all();
+
+        if ($unidadeIds !== []) {
+            $curso->unidades()->sync($unidadeIds);
         }
     }
 }
