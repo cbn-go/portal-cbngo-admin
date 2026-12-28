@@ -245,16 +245,12 @@ class EditMyChurch extends Page implements HasForms
                 Action::make('linkChurch')
                     ->label('Vincular igreja')
                     ->visible(fn (): bool => ($this->data['mode'] ?? 'vincular') !== 'cadastrar')
-                    ->action(function (): void {
-                        $this->linkChurch();
-                    })
+                    ->submit('save')
                     ->extraAttributes($this->primaryButtonAttributes()),
                 Action::make('createChurch')
                     ->label('Cadastrar igreja')
                     ->visible(fn (): bool => ($this->data['mode'] ?? null) === 'cadastrar')
-                    ->action(function (): void {
-                        $this->createChurch();
-                    })
+                    ->submit('save')
                     ->extraAttributes($this->primaryButtonAttributes()),
             ];
         }
@@ -420,12 +416,16 @@ class EditMyChurch extends Page implements HasForms
                     Forms\Components\TextInput::make('phone')
                         ->label('Telefone Fixo')
                         ->tel()
-                        ->maxLength(50),
+                        ->maxLength(20)
+                        ->mask('(99) 9999-9999')
+                        ->placeholder('(62) 3333-4444'),
 
                     Forms\Components\TextInput::make('cellphone')
                         ->label('Celular / WhatsApp')
                         ->tel()
-                        ->maxLength(50),
+                        ->maxLength(20)
+                        ->mask('(99) 99999-9999')
+                        ->placeholder('(62) 99999-4444'),
 
                     Forms\Components\TextInput::make('email')
                         ->label('E-mail da Igreja')
@@ -444,17 +444,20 @@ class EditMyChurch extends Page implements HasForms
                     Forms\Components\TextInput::make('social_links.facebook')
                         ->label('Facebook')
                         ->maxLength(255)
-                        ->url(),
+                        ->url()
+                        ->placeholder('https://facebook.com/suaigreja'),
 
                     Forms\Components\TextInput::make('social_links.youtube')
                         ->label('YouTube')
                         ->maxLength(255)
-                        ->url(),
+                        ->url()
+                        ->placeholder('https://youtube.com/@suaigreja'),
 
                     Forms\Components\TextInput::make('social_links.website')
                         ->label('Site Oficial')
                         ->maxLength(255)
-                        ->url(),
+                        ->url()
+                        ->placeholder('https://suaigreja.org.br'),
                 ])
                 ->columns(2),
 

@@ -368,6 +368,25 @@ class MinisterProfileAndChurchTest extends TestCase
         $this->assertSame('Igreja Nova do Ministro', $minister->church_name);
     }
 
+    public function test_minister_create_church_action_returns_validation_errors_instead_of_server_error(): void
+    {
+        $municipality = Municipality::factory()->create(['name' => 'Goiânia']);
+        [$user] = $this->ministerWithoutChurch('Pastor Fundador');
+
+        Livewire::actingAs($user)
+            ->test(EditMyChurch::class)
+            ->set('data.mode', 'cadastrar')
+            ->set('data.name', 'Igreja Nova do Ministro')
+            ->set('data.municipality_id', $municipality->id)
+            ->set('data.city', 'Goiânia')
+            ->set('data.state', 'GO')
+            ->set('data.phone', 'telefone invalido')
+            ->call('save')
+            ->assertHasErrors(['data.phone']);
+
+        $this->assertNull(Church::query()->where('name', 'Igreja Nova do Ministro')->first());
+    }
+
     public function test_minister_with_church_cannot_link_or_create_another(): void
     {
         $church = Church::factory()->create(['name' => 'Igreja Atual']);
