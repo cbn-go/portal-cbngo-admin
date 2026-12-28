@@ -143,7 +143,7 @@ class SetebanCursosMigrationAndSeederTest extends TestCase
         $this->assertCount(3, $curso->publico);
 
         $unidadesSlugs = $curso->unidades()->ordenadas()->pluck('slug')->all();
-        $this->assertSame(['sede', 'renovo', 'filadelfia', 'anapolis', 'rio-verde'], $unidadesSlugs);
+        $this->assertSame(['sede'], $unidadesSlugs);
 
         $disciplinas = $curso->disciplinas()->orderBy('ordem')->get();
         $this->assertCount(37, $disciplinas);

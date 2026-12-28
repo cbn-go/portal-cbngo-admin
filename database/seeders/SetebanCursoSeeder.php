@@ -42,12 +42,12 @@ class SetebanCursoSeeder extends Seeder
         );
 
         $unidadeIds = SetebanUnidade::query()
-            ->whereIn('slug', ['sede', 'renovo', 'filadelfia', 'anapolis', 'rio-verde'])
+            ->where('slug', 'sede')
             ->pluck('id')
             ->all();
 
         if ($unidadeIds !== []) {
-            $curso->unidades()->syncWithoutDetaching($unidadeIds);
+            $curso->unidades()->sync($unidadeIds);
         }
 
         if ($curso->disciplinas()->exists()) {
